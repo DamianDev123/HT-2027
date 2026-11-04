@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import com.seattlesolvers.solverslib.command.CommandOpMode;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
+import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
@@ -36,33 +37,40 @@ public class Red3TipAuto extends CommandOpMode {
 
         schedule(new SequentialCommandGroup(
 
+                new WaitCommand(2000),
                 // Shoot preload
                 storage.shootCommand(),
-                new WaitCommand(2500),
+                new WaitCommand(600),
                 storage.stopShootingCommand(),
 
                 // First pickup
                 storage.Intake,
+                new WaitCommand(1000),
                 new FollowPathCommand(follower, paths.toIntakePoint1()),
                 new WaitCommand(500),
                 storage.Outake,
 
                 // First shooting position
                 new FollowPathCommand(follower, paths.toShootingPoint1()),
-                storage.shootCommand(),
+
                 new WaitCommand(2500),
+                storage.shootCommand(),
+                new WaitCommand(600),
                 storage.stopShootingCommand(),
 
                 // Second pickup
                 storage.Intake,
+                new WaitCommand(1000),
                 new FollowPathCommand(follower, paths.toIntakePoint2()),
                 new WaitCommand(500),
-                storage.Outake,
 
                 // Second shooting position
                 new FollowPathCommand(follower, paths.toShootPoint2()),
-                storage.shootCommand(),
+                storage.Outake,
+
                 new WaitCommand(2500),
+                storage.shootCommand(),
+                new WaitCommand(500),
                 storage.stopShootingCommand(),
 
                 // Park
@@ -73,7 +81,6 @@ public class Red3TipAuto extends CommandOpMode {
     @Override
     public void run() {
         super.run();
-        follower.update();
         CommandScheduler.getInstance().run();
 
         telemetry.addData("X", follower.pose().x());

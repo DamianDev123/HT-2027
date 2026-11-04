@@ -11,7 +11,7 @@ public class Red3TipPaths {
 
     private final Pose start = poseFactory.of(30.7116, 8.3142, -90);
 
-    private final Pose toIntakePoint1 = poseFactory.of(6.6312, 11.1554, -90);
+    private final Pose toIntakePoint1 = poseFactory.of(7.6312, 8.1554, -90);
     private final Pose toIntakePoint1Control1 = poseFactory.of(28.6545, 43.1264, 0);
 
     private final Pose toShootingPoint1 = poseFactory.of(34.698, 125.0407, -90);
