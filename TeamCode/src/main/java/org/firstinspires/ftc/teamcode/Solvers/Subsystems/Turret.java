@@ -79,11 +79,8 @@ public class Turret extends SubsystemBase {
     //
     // Values are in degrees.
 
-    public static double OFFSET_0_DEG = -9;
-    public static double OFFSET_45_DEG = -9;
-    public static double OFFSET_90_DEG = -9;
-    public static double OFFSET_135_DEG = -9;
-    public static double OFFSET_180_DEG = -9;
+    public static double OFFSET_0 = -9;
+    public static double OFFSET_1 = 0.0;
 
     // ==========================================
     // TURRET PHYSICAL OFFSET
@@ -157,41 +154,12 @@ public class Turret extends SubsystemBase {
                 0, 45, 90, 135, 180
         };
 
-        double[] offsets = {
-                OFFSET_0_DEG,
-                OFFSET_45_DEG,
-                OFFSET_90_DEG,
-                OFFSET_135_DEG,
-                OFFSET_180_DEG
-        };
 
-        double offset;
 
-        if (positionAngle >= 180) {
-            offset = offsets[4];
-        } else {
-
-            offset = offsets[0];
-
-            for (int i = 0; i < angles.length - 1; i++) {
-
-                if (positionAngle >= angles[i]
-                        && positionAngle <= angles[i + 1]) {
-
-                    double t = (positionAngle - angles[i])
-                            / (angles[i + 1] - angles[i]);
-
-                    offset = offsets[i]
-                            + t * (offsets[i + 1] - offsets[i]);
-
-                    break;
-                }
-            }
-        }
 
         return robot.hiveIndex == 0
-                ? offset
-                : -offset;
+                ? OFFSET_0
+                : -OFFSET_1;
     }
 
     private double getClosestValidAngle(double angle) {
@@ -230,43 +198,9 @@ public class Turret extends SubsystemBase {
      * Robot heading is not used.
      */
     private double getOptimalHiveOffset(double positionAngle) {
-
-        positionAngle = Math.abs(wrapDegrees(positionAngle));
-
-        double[] angles = {
-                0, 45, 90, 135, 180
-        };
-
-        double[] offsets = {
-                OFFSET_0_DEG,
-                OFFSET_45_DEG,
-                OFFSET_90_DEG,
-                OFFSET_135_DEG,
-                OFFSET_180_DEG
-        };
-
-        if (positionAngle <= 0) {
-            return offsets[0];
-        }
-
-        if (positionAngle >= 180) {
-            return offsets[4];
-        }
-
-        for (int i = 0; i < angles.length - 1; i++) {
-
-            if (positionAngle >= angles[i]
-                    && positionAngle <= angles[i + 1]) {
-
-                double t = (positionAngle - angles[i])
-                        / (angles[i + 1] - angles[i]);
-
-                return offsets[i]
-                        + t * (offsets[i + 1] - offsets[i]);
-            }
-        }
-
-        return offsets[0];
+        return robot.hiveIndex == 0
+                ? OFFSET_0
+                : -OFFSET_1;
     }
 
     // ==========================================

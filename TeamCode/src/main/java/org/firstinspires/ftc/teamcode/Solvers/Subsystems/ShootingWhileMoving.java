@@ -43,6 +43,7 @@ public class ShootingWhileMoving extends SubsystemBase {
     private double previousVy = 0;
 
     private long previousTime = 0;
+    public static double flytimeOffset = 0.0;
 
     private boolean motionInitialized = false;
 
@@ -117,7 +118,7 @@ public class ShootingWhileMoving extends SubsystemBase {
 
     public double getFlyTime(double distance) {
 
-        return robot.launcher.calculateFlightTime(distance);
+        return robot.launcher.calculateFlightTime(distance)+flytimeOffset;
     }
 
     private double getWheelSpeed(double distance) {

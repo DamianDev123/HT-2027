@@ -64,13 +64,13 @@ public class Launcher extends SubsystemBase {
     // ==========================================
 
     // Pollen lands on the floor.
-    public static double hiveHeight = 0.0;
+    public static double hiveHeight = 72.0;
 
     // Shooter exit height above the floor.
     public static double shooterHeight = 6.0;
 
     // Positive means shooting upward.
-    public static double shootingAngle = 15.0;
+    public static double shootingAngle = 75.0;
 
     // Gravity in inches per second squared.
     public static double gravity = 386.09;
