@@ -3,8 +3,11 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.ConditionalCommand;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
@@ -16,8 +19,10 @@ public class Storage extends SubsystemBase {
 
     public static boolean full = false;
 
-    public static double flapDown = 0.0;
-    public static double flapUp = 0.0;
+    public static double flapDown = 0.47;
+    public static double transferPower= 1;
+    public static double flapUp = 0.15;
+    public boolean isFlapUp = true;
 
     private boolean intaking = false;
     private boolean shooting = false;
@@ -39,7 +44,7 @@ public class Storage extends SubsystemBase {
 
     // Transfer
     public final InstantCommand IntakeT = new InstantCommand(() -> {
-        robot.transferMotor.set(-1);
+        robot.transferMotor.set(-transferPower);
         full = false;
     });
 
@@ -55,9 +60,18 @@ public class Storage extends SubsystemBase {
         full = false;
 
         robot.intakeMotor.set(-1);
-        robot.transferMotor.set(-1);
+        robot.transferMotor.set(-transferPower);
     });
-
+    public final Command ReverseTransfer = new InstantCommand(() -> {
+        shooting = true;
+        robot.transferMotor.set(transferPower);
+    }).andThen(
+            new WaitCommand(200)
+    ).andThen(
+            new InstantCommand(() -> {
+                robot.transferMotor.set(-transferPower);
+            })
+    );
     public InstantCommand shootCommand() {
         return new InstantCommand(() -> {
             shooting = true;
@@ -65,7 +79,7 @@ public class Storage extends SubsystemBase {
 
             // Run both motors simultaneously
             robot.intakeMotor.set(-1);
-            robot.transferMotor.set(-1);
+            robot.transferMotor.set(-transferPower);
         });
     }
 
@@ -78,15 +92,23 @@ public class Storage extends SubsystemBase {
         });
     }
 
-
     // Flap
-    public final InstantCommand FlapDown = new InstantCommand(() ->
-            robot.flap.set(flapDown)
+    public final InstantCommand FlapDown = new InstantCommand(() -> {
+        robot.flap.set(flapDown);
+        isFlapUp = false;
+    });
+
+    public final InstantCommand FlapUp = new InstantCommand(() ->{
+            robot.flap.set(flapUp);
+            isFlapUp = true;
+    });
+
+    public final ConditionalCommand actuateFlap = new ConditionalCommand(
+            FlapDown,
+            FlapUp,
+            () -> isFlapUp
     );
 
-    public final InstantCommand FlapUp = new InstantCommand(() ->
-            robot.flap.set(flapUp)
-    );
 
     public Storage() {
         transferBeam = robot.breakBeam1;

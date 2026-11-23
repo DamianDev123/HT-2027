@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="TeamCode">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-10-30T20:38:57.710099Z">
+        <DropdownSelection timestamp="2026-11-13T01:25:36.238038Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="Default" identifier="serial=192.168.43.1:5555;connection=1288e5fa" />
+              <DeviceId pluginId="PhysicalDevice" identifier="serial=bbae5067fae3c3f4" />
             </handle>
           </Target>
         </DropdownSelection>

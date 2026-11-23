@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.Solvers.Opmodes;
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.seattlesolvers.solverslib.command.InstantCommand;
@@ -14,7 +15,9 @@ import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
 @TeleOp
 public class gameTele extends OpMode {
     Follower follower;
+    boolean initalized = false;
     private final Robot robot = Robot.getInstance();
+    Pose reset = new Pose(8.1834, 134.2157, Math.toRadians(90));
     GamepadEx gm1;
     @Override
     public void init() {
@@ -22,7 +25,10 @@ public class gameTele extends OpMode {
         gm1 = new GamepadEx(gamepad1);
         follower = robot.follower;
     }
-
+    @Override
+    public void init_loop(){
+        robot.flap.set(Storage.flapUp);
+    }
     @Override
     public void loop() {
 
@@ -32,16 +38,13 @@ public class gameTele extends OpMode {
         if(gm1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER)>0.4) robot.schedule(robot.storage.IntakeT);
         if(gm1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER)<0.4) robot.schedule(robot.storage.OutakeT);
 
-        gm1.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenPressed(robot.storage.SingularShot);
+        if(gamepad1.dpad_down) follower.setPose(reset);
+        gm1.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenReleased(robot.drivetrain.cycleA);
+        gm1.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER).whenReleased(robot.storage.actuateFlap);
         double forward = gm1.getLeftY();
         double lateral = -gm1.getLeftX();
         double turn = -gm1.getRightX();
-        DrivePowers powers = ManualDrive.fieldCentric(
-                forward, lateral,
-                turn,
-                follower.pose().heading()
-        );
-        follower.manual(powers);
+        robot.drivetrain.move(forward,lateral,turn);
         robot.updateLoop();
     }
 }

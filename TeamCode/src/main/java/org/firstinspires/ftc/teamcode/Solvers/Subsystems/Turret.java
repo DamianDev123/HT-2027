@@ -39,7 +39,7 @@ public class Turret extends SubsystemBase {
     // GEAR RATIOS
     // ==========================================
 
-    public static final double MOTOR_GEAR_RATIO = 5.2;
+    public static final double MOTOR_GEAR_RATIO = (1.0+(46.0/11.0));
     public static final double EXTERNAL_GEAR_RATIO = 73.0 / 11.0;
 
     public static final double TICKS_PER_REV =
@@ -52,8 +52,8 @@ public class Turret extends SubsystemBase {
     // MECHANICAL LIMITS
     // ==========================================
 
-    public static double MIN_ANGLE = -234;
-    public static double MAX_ANGLE = 418;
+    public static double MIN_ANGLE = -224;
+    public static double MAX_ANGLE = 408;
 
     public static double TOLERANCE = 2.0;
 
@@ -80,7 +80,7 @@ public class Turret extends SubsystemBase {
     // Values are in degrees.
 
     public static double OFFSET_0 = -9;
-    public static double OFFSET_1 = 0.0;
+    public static double OFFSET_1 = 9;
 
     // ==========================================
     // TURRET PHYSICAL OFFSET
@@ -237,6 +237,11 @@ public class Turret extends SubsystemBase {
      * 3. Robot heading for turret-relative conversion.
      * 4. Actual turret pivot position.
      */
+    public static double MAX_LEFT = 5.19685;
+    public static double MAX_RIGHT = 138.80315;
+
+    public static double TARGET_LEFT = 49.25;
+    public static double TARGET_RIGHT = 69.25;
     public double getHiveAngle() {
 
         Pose robotPose = robot.getRawPose();
@@ -248,6 +253,15 @@ public class Turret extends SubsystemBase {
 
         double deltaX = robotPose.x() - hivePose.x();
         double deltaY = robotPose.y() - hivePose.y();
+        double targetX = TARGET_LEFT
+                + (robotPose.x() - MAX_LEFT)
+                / (MAX_RIGHT - MAX_LEFT)
+                * (TARGET_RIGHT - TARGET_LEFT);
+
+        // Keep target within interpolation range.
+        double minTargetX = Math.min(TARGET_LEFT, TARGET_RIGHT);
+        double maxTargetX = Math.max(TARGET_LEFT, TARGET_RIGHT);
+        deltaX = targetX;
 
         // Position angle around hive.
         // Independent of robot heading.

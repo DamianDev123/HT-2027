@@ -1,3 +1,4 @@
+
 package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
@@ -11,24 +12,25 @@ import dev.nextftc.control.feedforward.BasicFeedforwardParameters;
 import org.firstinspires.ftc.teamcode.Globals.Constants;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
+import java.util.function.BooleanSupplier;
+
 @Configurable
 public class Launcher extends SubsystemBase {
 
     private final Robot robot = Robot.getInstance();
 
     // ==========================================
-    // PIDF CONFIGURATION
+    // PID CONFIGURATION
     // ==========================================
 
     public static PIDCoefficients testPid =
-            new PIDCoefficients(0.015, 0, 0);
+            new PIDCoefficients(0.02, 0, 0);
 
-    // Constructor order: kV, kA, kS
     public static BasicFeedforwardParameters timeUnit =
             new BasicFeedforwardParameters(
-                    0.00032,
-                    0.0,
-                    0.09
+                    0.00032, // kV
+                    0.0,     // kA
+                    0.09     // kS
             );
 
     public static ControlSystem spinner =
@@ -37,13 +39,9 @@ public class Launcher extends SubsystemBase {
                     .basicFF(timeUnit)
                     .build();
 
-    // ==========================================
-    // HYBRID CONTROLLER CONFIGURATION
-    // ==========================================
-
     public static double maxPower = 1.0;
-    public static double bangBangThreshold = 50;
-    public static double velocityTolerance = 30;
+
+    public static double velocityTolerance = 10;
 
     // ==========================================
     // LAUNCHER SETTINGS
@@ -63,42 +61,21 @@ public class Launcher extends SubsystemBase {
     // PROJECTILE PHYSICS
     // ==========================================
 
-    // Pollen lands on the floor.
-    public static double hiveHeight = 72.0;
+    public static double hiveHeight = 67.0;
+    public static double hiveHeightT = 74.0;
 
-    // Shooter exit height above the floor.
     public static double shooterHeight = 6.0;
 
-    // Positive means shooting upward.
     public static double shootingAngle = 75.0;
 
-    // Gravity in inches per second squared.
     public static double gravity = 386.09;
 
-    // Calculated projectile exit velocity.
     public static double exitVelocity = 0;
-
-    // Calculated projectile flight time.
     public static double flightTime = 0;
 
     // ==========================================
-    // EXIT VELOCITY CALIBRATION
+    // CALIBRATION
     // ==========================================
-
-    /*
-     * Relationship:
-     *
-     * exitVelocity = calibrationSlope * motorSpeed
-     *                + calibrationIntercept
-     *
-     * Inverse:
-     *
-     * motorSpeed = (exitVelocity - calibrationIntercept)
-     *              / calibrationSlope
-     *
-     * Enter the coefficients calculated from your
-     * Pollen calibration measurements.
-     */
 
     public static double calibrationSlope = 0.0;
     public static double calibrationIntercept = 0.0;
@@ -108,17 +85,19 @@ public class Launcher extends SubsystemBase {
     // ==========================================
 
     private boolean shotOnMove = false;
+    public static double kpStatic = 0.025;
+    public static double kpMoving = 0.025;
 
     private double shotSpeed = 0;
     private double shotAcceleration = 0;
     private double shotHood = 0.65;
 
     // ==========================================
-    // HYBRID STATE
+    // PID STATE
     // ==========================================
 
-    private boolean bangBangActive = false;
     private double motorOutput = 0;
+    private double targetSpeed = 0;
 
     // ==========================================
     // CONSTRUCTOR
@@ -131,18 +110,12 @@ public class Launcher extends SubsystemBase {
     // ==========================================
     // PROJECTILE EXIT VELOCITY
     // ==========================================
-
-    /**
-     * Calculates the required initial Pollen velocity
-     * to reach the floor at the specified horizontal distance.
-     *
-     * All distances are inches.
-     * Returned velocity is inches per second.
-     *
-     * Assumes:
-     * - Shooter launches upward.
-     * - Pollen lands at floor level.
-     */
+    public final BooleanSupplier isAtSpeed = () ->
+            targetSpeed > 20 &&
+                    Math.abs(
+                            targetSpeed -
+                                    -robot.launchEncoder.getCorrectedVelocity()
+                    ) <= velocityTolerance;
 
     public double calculateExitVelocity(double distance) {
 
@@ -175,70 +148,34 @@ public class Launcher extends SubsystemBase {
     // PROJECTILE FLIGHT TIME
     // ==========================================
 
-    /**
-     * Calculates flight time from horizontal distance
-     * and initial projectile velocity.
-     */
+    public double calculateFlightTime(double distance) {
 
-    public double calculateFlightTime(
-            double distance,
-            double initialVelocity
-    ) {
+        double heightDisplacement =
+                hiveHeightT - shooterHeight;
 
         double angle = Math.toRadians(shootingAngle);
 
-        double horizontalVelocity =
-                initialVelocity * Math.cos(angle);
+        double term =
+                distance * Math.tan(angle) - heightDisplacement;
 
-        if (distance <= 0 || horizontalVelocity <= 0) {
+        double tSquared = (2.0 / gravity) * term;
+
+        if (tSquared <= 0 ||
+                Double.isNaN(tSquared) ||
+                Double.isInfinite(tSquared)) {
             return 0;
         }
 
-        return distance / horizontalVelocity;
-    }
-
-    /**
-     * Calculates flight time automatically using
-     * the required exit velocity.
-     */
-
-    public double calculateFlightTime(double distance) {
-
-        double velocity = calculateExitVelocity(distance);
-
-        if (velocity <= 0) {
-            return 0;
-        }
-
-        return calculateFlightTime(distance, velocity);
+        return Math.sqrt(tSquared);
     }
 
     // ==========================================
     // MOTOR SPEED CONVERSION
     // ==========================================
 
-    /**
-     * Converts projectile exit velocity into the
-     * required launcher motor velocity.
-     *
-     * Uses the linear calibration from your
-     * Pollen calibration tuner.
-     */
-
     public double calculateMotorSpeed(double targetExitVelocity) {
 
-        // ======================================
-        // PROJECTILE SETTINGS
-        // ======================================
-
         double angle = Math.toRadians(shootingAngle);
-
-        // ======================================
-        // CALCULATE EQUIVALENT FLOOR DISTANCE
-        // ======================================
-
-        // Vertical projectile equation:
-        // 0 = shooterHeight + vY*t - (g*t^2)/2
 
         double verticalVelocity =
                 targetExitVelocity * Math.sin(angle);
@@ -254,13 +191,14 @@ public class Launcher extends SubsystemBase {
             return 0;
         }
 
-        double flightTime =
+        double projectileFlightTime =
                 (verticalVelocity + Math.sqrt(discriminant))
                         / gravity;
 
-        // Horizontal distance traveled before landing.
         double floorDistance =
-                targetExitVelocity * Math.cos(angle) * flightTime;
+                targetExitVelocity
+                        * Math.cos(angle)
+                        * projectileFlightTime;
 
         if (floorDistance <= 0 ||
                 Double.isNaN(floorDistance) ||
@@ -268,11 +206,8 @@ public class Launcher extends SubsystemBase {
             return 0;
         }
 
-        // ======================================
-        // INVERT YOUR QUADRATIC CALIBRATION
-        // ======================================
-
-        // d = a*S^2 + b*S + c
+        // Quadratic calibration:
+        // distance = a*S^2 + b*S + c
 
         double a = 0.0000012987;
         double b = 0.0887706;
@@ -297,10 +232,6 @@ public class Launcher extends SubsystemBase {
             return 0;
         }
 
-        // ======================================
-        // TELEMETRY
-        // ======================================
-
         robot.telemetry.addData(
                 "Target Exit Velocity",
                 targetExitVelocity
@@ -323,7 +254,7 @@ public class Launcher extends SubsystemBase {
     }
 
     // ==========================================
-    // NORMAL VELOCITY CONTROL
+    // SET GOAL
     // ==========================================
 
     public void setGoal(double targetSpeed) {
@@ -340,19 +271,14 @@ public class Launcher extends SubsystemBase {
                 Constants.LAUNCHER_MAX_VELOCITY
         );
 
+        this.targetSpeed = clampedSpeed;
+
         // Preserve original negative velocity convention.
-        double signedVelocity = -clampedSpeed;
-
-        double signedAcceleration =
-                targetSpeed == 0
-                        ? 0
-                        : -targetAcceleration;
-
         spinner.setGoal(
                 new KineticState(
                         0,
-                        signedVelocity,
-                        signedAcceleration
+                        -clampedSpeed,
+                        targetSpeed == 0 ? 0 : -targetAcceleration
                 )
         );
     }
@@ -403,7 +329,8 @@ public class Launcher extends SubsystemBase {
         shotSpeed = 0;
         shotAcceleration = 0;
 
-        bangBangActive = false;
+        targetSpeed = 0;
+
         motorOutput = 0;
 
         spinner.setGoal(new KineticState(0, 0, 0));
@@ -412,84 +339,40 @@ public class Launcher extends SubsystemBase {
     }
 
     // ==========================================
-    // HYBRID PIDF + BANG-BANG CONTROLLER
+    // PID CONTROLLER
     // ==========================================
 
     public void update() {
 
-        // Preserve original encoder convention.
         double currentVelocity =
-                -robot.launchEncoder.getCorrectedVelocity();
+                robot.launchEncoder.getCorrectedVelocity();
 
-        // Target velocity is stored as negative.
-        double targetVelocity =
-                spinner.getGoal().getVelocity();
-
-        // Convert to positive magnitudes.
-        double targetSpeed = -targetVelocity;
-
-        double error = targetSpeed - currentVelocity;
-
-        // ======================================
-        // ZERO TARGET
-        // ======================================
-
+        // Zero target: stop motor.
         if (targetSpeed <= 0) {
 
-            bangBangActive = false;
             motorOutput = 0;
 
             spinner.setGoal(new KineticState(0, 0, 0));
 
             robot.launchMotor.set(0);
+
             return;
         }
 
-        // ======================================
-        // MODE SWITCHING
-        // ======================================
+        // Calculate PID output using measured velocity.
+        motorOutput = spinner.calculate(
+                new KineticState(
+                        0,
+                        currentVelocity,
+                        0
+                )
+        );
 
-        if (!bangBangActive &&
-                error > bangBangThreshold) {
-
-            bangBangActive = true;
-        }
-
-        if (bangBangActive &&
-                error <= velocityTolerance) {
-
-            bangBangActive = false;
-        }
-
-        // ======================================
-        // BANG-BANG MODE
-        // ======================================
-
-        if (bangBangActive) {
-
-            motorOutput = -maxPower;
-
-        }
-
-        // ======================================
-        // PIDF MODE
-        // ======================================
-
-        else {
-
-            motorOutput = spinner.calculate(
-                    new KineticState(
-                            0,
-                            robot.launchEncoder.getCorrectedVelocity(),
-                            0
-                    )
-            );
-
-            motorOutput = Math.max(
-                    -maxPower,
-                    Math.min(motorOutput, maxPower)
-            );
-        }
+        // Clamp motor power.
+        motorOutput = Math.max(
+                -maxPower,
+                Math.min(motorOutput, maxPower)
+        );
 
         robot.launchMotor.set(motorOutput);
     }
@@ -500,13 +383,19 @@ public class Launcher extends SubsystemBase {
 
     @Override
     public void periodic() {
+        if(robot.follower.velocity().toVector().magnitude()<10){
+            testPid.kP=kpStatic;
+        }else {
+            testPid.kP=kpMoving;
+        }
+        robot.telemetry.addData("Vel", robot.follower.velocity().toVector().magnitude());
 
         if (!enabled) {
 
-            spinner.setGoal(new KineticState(0, 0, 0));
-
-            bangBangActive = false;
+            targetSpeed = 0;
             motorOutput = 0;
+
+            spinner.setGoal(new KineticState(0, 0, 0));
 
             robot.launchMotor.set(0);
 
@@ -520,7 +409,6 @@ public class Launcher extends SubsystemBase {
         if (manual) {
 
             setGoal(manualSpeed, 0);
-
         }
 
         // ======================================
@@ -535,7 +423,6 @@ public class Launcher extends SubsystemBase {
             );
 
             servoPos = shotHood;
-
         }
 
         // ======================================
@@ -546,27 +433,15 @@ public class Launcher extends SubsystemBase {
 
             goalDistance = robot.getGoalDistance();
 
-            // Calculate required Pollen exit velocity.
             exitVelocity = calculateExitVelocity(goalDistance);
 
-            // Calculate estimated projectile flight time.
-            flightTime = calculateFlightTime(
-                    goalDistance,
-                    exitVelocity
-            );
-            robot.telemetry.addData("TargetExit",exitVelocity);
+            flightTime = calculateFlightTime(goalDistance);
 
-            // Convert projectile velocity into motor velocity.
             speed = calculateMotorSpeed(exitVelocity);
 
-            // Only command the launcher if calibration
-            // coefficients have been entered.
             if (speed > 0) {
-
                 setGoal(speed, 0);
-
             } else {
-
                 setGoal(0, 0);
             }
         }
@@ -583,7 +458,7 @@ public class Launcher extends SubsystemBase {
         robot.hoodServo.set(servoPos);
 
         // ======================================
-        // HYBRID CONTROLLER
+        // PID UPDATE
         // ======================================
 
         update();
@@ -592,14 +467,22 @@ public class Launcher extends SubsystemBase {
         // TELEMETRY
         // ======================================
 
+        double currentVelocity =
+                -robot.launchEncoder.getCorrectedVelocity();
+
         robot.telemetry.addData(
                 "Launcher Target Velocity",
-                spinner.getGoal().getVelocity()
+                -spinner.getGoal().getVelocity()
         );
 
         robot.telemetry.addData(
                 "Launcher Current Velocity",
-                robot.launchEncoder.getCorrectedVelocity()
+                currentVelocity
+        );
+
+        robot.telemetry.addData(
+                "Launcher Error",
+                targetSpeed - currentVelocity
         );
 
         robot.telemetry.addData(
@@ -609,7 +492,7 @@ public class Launcher extends SubsystemBase {
 
         robot.telemetry.addData(
                 "Launcher Controller",
-                bangBangActive ? "BANG-BANG" : "PIDF"
+                "PID ONLY"
         );
 
         robot.telemetry.addData(
@@ -635,36 +518,6 @@ public class Launcher extends SubsystemBase {
         robot.telemetry.addData(
                 "Calculated Motor Speed",
                 speed
-        );
-
-        robot.telemetry.addData(
-                "Calibration Available",
-                calibrationSlope != 0
-        );
-
-        robot.telemetry.addData(
-                "Calibration Slope",
-                calibrationSlope
-        );
-
-        robot.telemetry.addData(
-                "Calibration Intercept",
-                calibrationIntercept
-        );
-
-        robot.telemetry.addData(
-                "Hive Height (in)",
-                hiveHeight
-        );
-
-        robot.telemetry.addData(
-                "Shooter Height (in)",
-                shooterHeight
-        );
-
-        robot.telemetry.addData(
-                "Shooting Angle (degrees)",
-                shootingAngle
         );
 
         robot.telemetry.addData(

@@ -3,8 +3,12 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.bosch.BNO055IMU;
+import com.qualcomm.hardware.bosch.JustLoggingAccelerationIntegrator;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
+import org.firstinspires.ftc.robotcore.external.navigation.Acceleration;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
 @Configurable
@@ -44,6 +48,7 @@ public class ShootingWhileMoving extends SubsystemBase {
 
     private long previousTime = 0;
     public static double flytimeOffset = 0.0;
+    public static double flytimeScalar = 2;
 
     private boolean motionInitialized = false;
 
@@ -123,9 +128,8 @@ public class ShootingWhileMoving extends SubsystemBase {
 
     private double getWheelSpeed(double distance) {
 
-        return robot.launcher.calculateMotorSpeed(robot.launcher.calculateExitVelocity(distance));
+        return robot.launcher.calculateMotorSpeed(robot.launcher.calculateExitVelocity(distance))+robot.follower.velocity().linSpeed()*flytimeScalar;
     }
-
     private double sampleRate(
             double distance,
             double distanceRate
@@ -236,13 +240,12 @@ public class ShootingWhileMoving extends SubsystemBase {
         }
 
         // ---------------- CALCULATE ACCELERATION ----------------
+        double measuredAx = 0;
 
-        double measuredAx =
-                (filteredVx - previousVx) / dt;
+        double measuredAy = 0;
+        robot.telemetry.addData("ME", measuredAy);
 
-        double measuredAy =
-                (filteredVy - previousVy) / dt;
-
+        robot.telemetry.addData("MX", measuredAx);
         // ---------------- FILTER ACCELERATION ----------------
 
         filteredAx = lerp(

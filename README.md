@@ -539,10 +539,10 @@ This is a bug fix only release to address the following four issues.
 * Deprecates (and stops respecting) `DeviceProperties.xmlTagAliases`.
 
 ### Enhancements
-* Adds a new `IMU` interface to Blocks and Java that can be used with both the original BNO055 IMU
+* Adds a new `PoseEstimator` interface to Blocks and Java that can be used with both the original BNO055 IMU
   included in all older Control Hubs and Expansion Hubs, and the new alternative BHI260AP IMU.
   * You can determine which type of IMU is in your Control Hub by navigating to the Manage page of the web interface.
-  * To learn how to use the new `IMU` interface, see https://ftc-docs.firstinspires.org/programming_resources/imu/imu.html. The `SensorIMU` Blocks sample was also updated to use the new `IMU` interface, and the following Java samples were added:
+  * To learn how to use the new `PoseEstimator` interface, see https://ftc-docs.firstinspires.org/programming_resources/imu/imu.html. The `SensorIMU` Blocks sample was also updated to use the new `PoseEstimator` interface, and the following Java samples were added:
     * `SensorIMUOrthogonal`
       * Use this sample if your REV Hub is mounted so that it is parallel or perpendicular to the
         bottom of your robot.
@@ -551,22 +551,22 @@ This is a bug fix only release to address the following four issues.
     * `ConceptExploringIMUOrientations`
       * This OpMode is a tool to help you understand how the orthogonal orientations work, and
         which one applies to your robot.
-  * The BHI260AP IMU can only be accessed via the new `IMU` interface. The BNO055 IMU can be
-    programmed using the new `IMU` interface, or you can continue to program it using the old `BNO055IMU`
+  * The BHI260AP IMU can only be accessed via the new `PoseEstimator` interface. The BNO055 IMU can be
+    programmed using the new `PoseEstimator` interface, or you can continue to program it using the old `BNO055IMU`
     interface. If you want to be able to quickly switch to a new Control Hub that may contain the
-    BHI260AP IMU, you should migrate your code to use the new `IMU` interface.
+    BHI260AP IMU, you should migrate your code to use the new `PoseEstimator` interface.
   * Unlike the old `BNO055IMU` interface, which only worked correctly when the REV Hub was mounted flat
-    on your robot, the `IMU` interface allows you to specify the orientation of the REV Hub on your
+    on your robot, the `PoseEstimator` interface allows you to specify the orientation of the REV Hub on your
     robot. It will account for this, and give you your orientation in a Robot Coordinate System,
     instead of a special coordinate system for the REV Hub. As a result, your pitch and yaw will be
     0 when your *robot* is level, instead of when the REV Hub is level, which will result in much
     more reliable orientation angle values for most mounting orientations.
   * Because of the new robot-centric coordinate system, the pitch and roll angles returned by the
-    `IMU` interface will be different from the ones returned by the `BNO055IMU` interface. When you are
+    `PoseEstimator` interface will be different from the ones returned by the `BNO055IMU` interface. When you are
     migrating your code, pay careful attention to the documentation.
-  * If you have calibrated your BNO055, you can provide that calibration data to the new `IMU`
+  * If you have calibrated your BNO055, you can provide that calibration data to the new `PoseEstimator`
     interface by passing a `BNO055IMUNew.Parameters` instance to `IMU.initialize()`.
-  * The `IMU` interface is also suitable for implementation by third-party vendors for IMUs that
+  * The `PoseEstimator` interface is also suitable for implementation by third-party vendors for IMUs that
     support providing the orientation in the form of a quaternion.
 * Iterative `OpMode`s (as opposed to `LinearOpMode`s) now run on a dedicated thread.
     * Cycle times should not be as impacted by everything else going on in the system.

@@ -4,6 +4,8 @@ package org.firstinspires.ftc.teamcode.Globals;
 import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.bosch.BNO055IMU;
+import com.qualcomm.hardware.bosch.JustLoggingAccelerationIntegrator;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -16,7 +18,10 @@ import com.seattlesolvers.solverslib.hardware.servos.ServoEx;
 import androidx.annotation.NonNull;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
+import org.firstinspires.ftc.robotcore.external.navigation.Velocity;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.ShootingWhileMoving;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
@@ -39,17 +44,12 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
     public Follower follower;
 
+
     public MotorEx launchMotor;
     public Motor.Encoder launchEncoder;
 
     public MotorEx intakeMotor;
     public MotorEx transferMotor;
-
-    public MotorEx frontLeft;
-    public MotorEx frontRight;
-    public MotorEx backLeft;
-    public MotorEx backRight;
-
     public MotorEx turretMotor;
     public Motor.Encoder turretEncoder;
 
@@ -57,12 +57,14 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     public ServoEx flap;
 
     public DigitalChannel breakBeam1;
+    public static double hiveOffset = 5;
 
     // ---------------- SUBSYSTEMS ----------------
 
     public Launcher launcher;
     public Turret turret;
     public Storage storage;
+    public Drivetrain drivetrain;
 
     public ShootingWhileMoving sotm;
 
@@ -80,9 +82,11 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     public Pose[] hive = new Pose[2];
     public int hiveIndex = 0;
 
+
     // ---------------- SOTM ----------------
 
-    public static boolean shootingWhileMovingEnabled = false;
+    public static boolean shootingWhileMovingEnabled = true;
+
 
     // ---------------- INITIALIZATION ----------------
 
@@ -166,6 +170,9 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
                 DigitalChannel.class,
                 "transferBreakBeam"
         );
+        BNO055IMU.Parameters parameters =
+                new BNO055IMU.Parameters();
+
 
         // ---------------- SUBSYSTEMS ----------------
 
@@ -176,6 +183,8 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
         storage = new Storage();
 
         sotm = new ShootingWhileMoving();
+
+        drivetrain = new Drivetrain();
 
         CommandScheduler.getInstance().registerSubsystem(
                 launcher,
@@ -277,7 +286,10 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     }
 
     public Pose getHive() {
-        return hive[hiveIndex];
+        Pose p = hive[hiveIndex];
+        Pose a = new Pose(p.x(),p.y()+(hiveIndex==1?-hiveOffset:hiveOffset));
+
+        return a;
     }
 
     public void setHive() {
