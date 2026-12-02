@@ -38,7 +38,7 @@ public class Red3TipAuto extends com.seattlesolvers.solverslib.command.CommandOp
         schedule(new SequentialCommandGroup(
 
                 // PRELOAD SHOOTING
-                new WaitUntilCommand(robot.launcher.isAtSpeed),
+                //new WaitUntilCommand(robot.launcher.isAtSpeed),
                 new WaitCommand(200),
                 storage.shootCommand(),
                 new WaitCommand(2500),
