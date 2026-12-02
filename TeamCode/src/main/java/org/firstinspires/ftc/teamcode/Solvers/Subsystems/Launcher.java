@@ -66,7 +66,7 @@ public class Launcher extends SubsystemBase {
 
     public static double shooterHeight = 6.0;
 
-    public static double shootingAngle = 75.0;
+    public static double shootingAngle = 80.0;
 
     public static double gravity = 386.09;
 
