@@ -170,4 +170,19 @@ public final class AngleMath {
         return turretTargetDeg(xIn, yIn, headingRad, goalXIn, goalYIn,
                 currentTurretDeg, MIN_TURRET_DEG, MAX_TURRET_DEG);
     }
+
+    /**
+     * Same as {@link #turretTargetDeg(double, double, double, double, double, double)},
+     * but the current turret angle and the result are in radians (CW positive, 0 = robot forward).
+     * Limits are still {@link #MIN_TURRET_DEG} / {@link #MAX_TURRET_DEG}.
+     *
+     * @param currentTurretRad current turret angle, radians, CW positive
+     * @return turret target, radians, CW positive
+     */
+    public static double turretTargetRad(double xIn, double yIn, double headingRad,
+                                         double goalXIn, double goalYIn,
+                                         double currentTurretRad) {
+        return Math.toRadians(turretTargetDeg(xIn, yIn, headingRad, goalXIn, goalYIn,
+                Math.toDegrees(currentTurretRad)));
+    }
 }
