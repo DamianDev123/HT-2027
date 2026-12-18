@@ -2,12 +2,10 @@
 package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.bylazar.telemetry.PanelsTelemetry;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
-
-import dev.nextftc.control.ControlSystem;
-import dev.nextftc.control.KineticState;
-import dev.nextftc.control.feedback.PIDCoefficients;
-import dev.nextftc.control.feedforward.BasicFeedforwardParameters;
+import com.seattlesolvers.solverslib.util.InterpLUT;
+import com.seattlesolvers.solverslib.util.LUT;
 
 import org.firstinspires.ftc.teamcode.Globals.Constants;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
@@ -20,34 +18,19 @@ public class Launcher extends SubsystemBase {
     private final Robot robot = Robot.getInstance();
 
     // ==========================================
-    // PID CONFIGURATION
+    // BANG-BANG SETTINGS
     // ==========================================
 
-    public static PIDCoefficients testPid =
-            new PIDCoefficients(0.02, 0, 0);
-
-    public static BasicFeedforwardParameters timeUnit =
-            new BasicFeedforwardParameters(
-                    0.00032, // kV
-                    0.0,     // kA
-                    0.09     // kS
-            );
-
-    public static ControlSystem spinner =
-            ControlSystem.builder()
-                    .velPid(testPid)
-                    .basicFF(timeUnit)
-                    .build();
-
+    public static double velocityTolerance = 10;
     public static double maxPower = 1.0;
 
-    public static double velocityTolerance = 10;
+    public static double hoodPos = 0.8;
+    public static double kV = 0.00034;
 
     // ==========================================
     // LAUNCHER SETTINGS
     // ==========================================
 
-    public static double servoPos = 0.65;
     public static double speed = 1500;
     public static double goalDistance = 0;
     public static double manualSpeed = 1500;
@@ -55,99 +38,124 @@ public class Launcher extends SubsystemBase {
     public static boolean manual = false;
     public static boolean enabled = true;
 
-    public static double hoodMinimum = 0.0;
-
     // ==========================================
-    // PROJECTILE PHYSICS
+    // HOOD CALIBRATION
     // ==========================================
 
-    public static double hiveHeight = 67.0;
-    public static double hiveHeightT = 74.0;
+    // Near calibration point
+
+
+    public static double hoodMinPosition = 0.0;
+    public static double hoodMaxPosition = 1.0;
+
+    // ==========================================
+    // FLIGHT TIME SETTINGS
+    // ==========================================
 
     public static double shooterHeight = 6.0;
-
-    public static double shootingAngle = 80.0;
-
+    public static double hiveHeightT = 74.0;
+    public static double kP = 0.003;
+    public static double kS = 0.0;
+    public static double shootingAngle = 75.0;
     public static double gravity = 386.09;
 
-    public static double exitVelocity = 0;
-    public static double flightTime = 0;
+    public static double offsetR = 50;
+    public static double hoodOffset = 0.0;
 
     // ==========================================
-    // CALIBRATION
+    // FLYWHEEL CALIBRATION
     // ==========================================
 
-    public static double calibrationSlope = 0.0;
-    public static double calibrationIntercept = 0.0;
+    InterpLUT hoodAngleLUT = new InterpLUT();
+
+    InterpLUT wheelSpeedLUT = new InterpLUT();
+    public static double velMultiplier = 1.22;
+    public Launcher(){
+        wheelSpeedLUT.add(21.0, 1630.0);
+        wheelSpeedLUT.add(32.0, 1630.0);
+        wheelSpeedLUT.add(39.0, 1630.0);
+        wheelSpeedLUT.add(51.0, 1740.0);
+        wheelSpeedLUT.add(56.0, 1840.0);
+        wheelSpeedLUT.add(66.0, 1860.0);
+        wheelSpeedLUT.add(72.0, 1880.0);
+        wheelSpeedLUT.add(79.0, 2000.0);
+        wheelSpeedLUT.createLUT();
+
+        hoodAngleLUT.add(21.0, 0.7);
+        hoodAngleLUT.add(32.0, 0.74);
+        hoodAngleLUT.add(39.0, 0.76);
+        hoodAngleLUT.add(51.0, 0.78);
+        hoodAngleLUT.add(56.0, 0.78);
+        hoodAngleLUT.add(66.0, 0.79);
+        hoodAngleLUT.add(72.0, 0.81);
+        hoodAngleLUT.add(79.0, 0.81);
+        hoodAngleLUT.createLUT();
+    }
 
     // ==========================================
     // SHOOTING WHILE MOVING
     // ==========================================
 
     private boolean shotOnMove = false;
-    public static double kpStatic = 0.025;
-    public static double kpMoving = 0.025;
 
     private double shotSpeed = 0;
     private double shotAcceleration = 0;
-    private double shotHood = 0.65;
-
     // ==========================================
-    // PID STATE
+    // CONTROLLER STATE
     // ==========================================
 
-    private double motorOutput = 0;
     private double targetSpeed = 0;
+    private double motorOutput = 0;
 
-    // ==========================================
-    // CONSTRUCTOR
-    // ==========================================
-
-    public Launcher() {
-        spinner.setGoal(new KineticState(0, 0, 0));
-    }
-
-    // ==========================================
-    // PROJECTILE EXIT VELOCITY
-    // ==========================================
     public final BooleanSupplier isAtSpeed = () ->
-            targetSpeed > 20 &&
+            enabled &&
+                    targetSpeed > 20 &&
                     Math.abs(
                             targetSpeed -
                                     -robot.launchEncoder.getCorrectedVelocity()
                     ) <= velocityTolerance;
 
-    public double calculateExitVelocity(double distance) {
+    // ==========================================
+    // HELPERS
+    // ==========================================
 
-        double angle = Math.toRadians(shootingAngle);
-
-        double deltaY = hiveHeight - shooterHeight;
-
-        double denominator =
-                2.0
-                        * Math.pow(Math.cos(angle), 2)
-                        * (distance * Math.tan(angle) - deltaY);
-
-        if (distance <= 0 || denominator <= 0) {
-            return 0;
-        }
-
-        double velocitySquared =
-                (gravity * distance * distance) / denominator;
-
-        if (velocitySquared <= 0 ||
-                Double.isNaN(velocitySquared) ||
-                Double.isInfinite(velocitySquared)) {
-            return 0;
-        }
-
-        return Math.sqrt(velocitySquared);
+    private double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(value, max));
     }
 
     // ==========================================
-    // PROJECTILE FLIGHT TIME
+    // FLYWHEEL SPEED
     // ==========================================
 
+    public double getFlywheelSpeed(double distance) {
+
+        if (distance <= 0 ||
+                Double.isNaN(distance) ||
+                Double.isInfinite(distance)) {
+            return 0;
+        }
+
+
+        double flywheelSpeed =
+                wheelSpeedLUT.get(distance)+offsetR;
+
+        return Math.min(
+                flywheelSpeed,
+                Constants.LAUNCHER_MAX_VELOCITY
+        );
+    }
+
+    public double getHoodPos(double distance) {
+
+        if (Double.isNaN(distance) ||
+                Double.isInfinite(distance)) {
+            return 0.7;
+        }
+
+
+        // Clamp distance to calibration range
+        return hoodAngleLUT.get(distance)-hoodOffset;
+    }
     public double calculateFlightTime(double distance) {
 
         double heightDisplacement =
@@ -158,7 +166,8 @@ public class Launcher extends SubsystemBase {
         double term =
                 distance * Math.tan(angle) - heightDisplacement;
 
-        double tSquared = (2.0 / gravity) * term;
+        double tSquared =
+                (2.0 / gravity) * term;
 
         if (tSquared <= 0 ||
                 Double.isNaN(tSquared) ||
@@ -167,90 +176,6 @@ public class Launcher extends SubsystemBase {
         }
 
         return Math.sqrt(tSquared);
-    }
-
-    // ==========================================
-    // MOTOR SPEED CONVERSION
-    // ==========================================
-
-    public double calculateMotorSpeed(double targetExitVelocity) {
-
-        double angle = Math.toRadians(shootingAngle);
-
-        double verticalVelocity =
-                targetExitVelocity * Math.sin(angle);
-
-        double discriminant =
-                verticalVelocity * verticalVelocity
-                        + 2.0 * gravity * shooterHeight;
-
-        if (targetExitVelocity <= 0 ||
-                discriminant < 0 ||
-                Double.isNaN(discriminant) ||
-                Double.isInfinite(discriminant)) {
-            return 0;
-        }
-
-        double projectileFlightTime =
-                (verticalVelocity + Math.sqrt(discriminant))
-                        / gravity;
-
-        double floorDistance =
-                targetExitVelocity
-                        * Math.cos(angle)
-                        * projectileFlightTime;
-
-        if (floorDistance <= 0 ||
-                Double.isNaN(floorDistance) ||
-                Double.isInfinite(floorDistance)) {
-            return 0;
-        }
-
-        // Quadratic calibration:
-        // distance = a*S^2 + b*S + c
-
-        double a = 0.0000012987;
-        double b = 0.0887706;
-        double c = -59.1645;
-
-        double quadraticDiscriminant =
-                b * b - 4.0 * a * (c - floorDistance);
-
-        if (quadraticDiscriminant < 0 ||
-                Double.isNaN(quadraticDiscriminant) ||
-                Double.isInfinite(quadraticDiscriminant)) {
-            return 0;
-        }
-
-        double motorSpeed =
-                (-b + Math.sqrt(quadraticDiscriminant))
-                        / (2.0 * a);
-
-        if (motorSpeed <= 0 ||
-                Double.isNaN(motorSpeed) ||
-                Double.isInfinite(motorSpeed)) {
-            return 0;
-        }
-
-        robot.telemetry.addData(
-                "Target Exit Velocity",
-                targetExitVelocity
-        );
-
-        robot.telemetry.addData(
-                "Equivalent Floor Distance",
-                floorDistance
-        );
-
-        robot.telemetry.addData(
-                "Calculated Motor Speed",
-                motorSpeed
-        );
-
-        return Math.min(
-                motorSpeed,
-                Constants.LAUNCHER_MAX_VELOCITY
-        );
     }
 
     // ==========================================
@@ -266,38 +191,30 @@ public class Launcher extends SubsystemBase {
             double targetAcceleration
     ) {
 
-        double clampedSpeed = Math.min(
-                Math.abs(targetSpeed),
-                Constants.LAUNCHER_MAX_VELOCITY
-        );
-
-        this.targetSpeed = clampedSpeed;
-
-        // Preserve original negative velocity convention.
-        spinner.setGoal(
-                new KineticState(
-                        0,
-                        -clampedSpeed,
-                        targetSpeed == 0 ? 0 : -targetAcceleration
+        this.targetSpeed = Math.max(
+                Constants.LAUNCHER_MIN_VELOCITY,
+                Math.min(
+                        Math.abs(targetSpeed),
+                        Constants.LAUNCHER_MAX_VELOCITY
                 )
         );
     }
 
     // ==========================================
-    // SHOOTING WHILE MOVING
+    // SHOT ON MOVE
     // ==========================================
+
 
     public void setShotOnMoveTarget(
             double targetSpeed,
             double targetAcceleration,
-            double hoodPosition
+            double targetHood
     ) {
 
         shotOnMove = true;
 
         shotSpeed = targetSpeed;
         shotAcceleration = targetAcceleration;
-        shotHood = hoodPosition;
     }
 
     public void clearShotOnMoveTarget() {
@@ -308,73 +225,55 @@ public class Launcher extends SubsystemBase {
         shotAcceleration = 0;
     }
 
-    public boolean isShotOnMove() {
-        return shotOnMove;
-    }
-
-    // ==========================================
-    // ENABLE / DISABLE
-    // ==========================================
-
-    public void enable() {
-        enabled = true;
-    }
-
-    public void stop() {
-
-        enabled = false;
-
-        shotOnMove = false;
-
-        shotSpeed = 0;
-        shotAcceleration = 0;
-
-        targetSpeed = 0;
-
-        motorOutput = 0;
-
-        spinner.setGoal(new KineticState(0, 0, 0));
-
-        robot.launchMotor.set(0);
-    }
-
-    // ==========================================
-    // PID CONTROLLER
-    // ==========================================
 
     public void update() {
 
-        double currentVelocity =
-                robot.launchEncoder.getCorrectedVelocity();
+        double target = targetSpeed;
 
-        // Zero target: stop motor.
-        if (targetSpeed <= 0) {
+        double velocity =
+                -robot.launchEncoder.getCorrectedVelocity();
 
+        if (target <= 0) {
             motorOutput = 0;
-
-            spinner.setGoal(new KineticState(0, 0, 0));
-
-            robot.launchMotor.set(0);
-
-            return;
         }
 
-        // Calculate PID output using measured velocity.
-        motorOutput = spinner.calculate(
-                new KineticState(
-                        0,
-                        currentVelocity,
-                        0
-                )
-        );
+        if (target <= 0) {
+            motorOutput = 0;
+        } else if (velocity < target) {
+            motorOutput = maxPower;
+        }
 
-        // Clamp motor power.
-        motorOutput = Math.max(
-                -maxPower,
-                Math.min(motorOutput, maxPower)
-        );
+        else {
+            motorOutput = kV * target*0.5;
+        }
 
-        robot.launchMotor.set(motorOutput);
+
+        robot.launchMotor.set(-motorOutput);
+
+        // Telemetry
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("Speed", velocity);
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("Target", target);
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("Error", target - velocity);
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("Power", -motorOutput);
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("Dist", robot.getGoalDistance());
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("Hood Position", hoodPos);
+
+        PanelsTelemetry.INSTANCE.getTelemetry()
+                .addData("At Speed", isAtSpeed.getAsBoolean());
+
+        PanelsTelemetry.INSTANCE.getTelemetry().update();
     }
 
     // ==========================================
@@ -383,38 +282,29 @@ public class Launcher extends SubsystemBase {
 
     @Override
     public void periodic() {
-        if(robot.follower.velocity().toVector().magnitude()<10){
-            testPid.kP=kpStatic;
-        }else {
-            testPid.kP=kpMoving;
-        }
-        robot.telemetry.addData("Vel", robot.follower.velocity().toVector().magnitude());
+
+        robot.hoodServo.set(
+                clamp(hoodPos, hoodMinPosition, hoodMaxPosition)
+        );
 
         if (!enabled) {
 
             targetSpeed = 0;
             motorOutput = 0;
 
-            spinner.setGoal(new KineticState(0, 0, 0));
-
             robot.launchMotor.set(0);
 
             return;
         }
 
-        // ======================================
-        // MANUAL MODE
-        // ======================================
 
-        if (manual) {
+        // Manual mode
+        else if (manual) {
 
             setGoal(manualSpeed, 0);
         }
 
-        // ======================================
-        // SHOOTING WHILE MOVING
-        // ======================================
-
+        // Shooting while moving
         else if (shotOnMove) {
 
             setGoal(
@@ -422,107 +312,22 @@ public class Launcher extends SubsystemBase {
                     shotAcceleration
             );
 
-            servoPos = shotHood;
+            hoodPos = getHoodPos(robot.getGoalDistance());
+
         }
 
-        // ======================================
-        // PHYSICS-BASED DISTANCE SHOOTING
-        // ======================================
-
+        // Normal stationary shooting
         else {
 
             goalDistance = robot.getGoalDistance();
 
-            exitVelocity = calculateExitVelocity(goalDistance);
+            speed = getFlywheelSpeed(goalDistance);
 
-            flightTime = calculateFlightTime(goalDistance);
+            hoodPos = getHoodPos(robot.getGoalDistance());
 
-            speed = calculateMotorSpeed(exitVelocity);
-
-            if (speed > 0) {
-                setGoal(speed, 0);
-            } else {
-                setGoal(0, 0);
-            }
+            setGoal(speed, 0);
         }
-
-        // ======================================
-        // HOOD CONTROL
-        // ======================================
-
-        servoPos = Math.max(
-                servoPos,
-                hoodMinimum
-        );
-
-        robot.hoodServo.set(servoPos);
-
-        // ======================================
-        // PID UPDATE
-        // ======================================
-
+        // Update flywheel
         update();
-
-        // ======================================
-        // TELEMETRY
-        // ======================================
-
-        double currentVelocity =
-                -robot.launchEncoder.getCorrectedVelocity();
-
-        robot.telemetry.addData(
-                "Launcher Target Velocity",
-                -spinner.getGoal().getVelocity()
-        );
-
-        robot.telemetry.addData(
-                "Launcher Current Velocity",
-                currentVelocity
-        );
-
-        robot.telemetry.addData(
-                "Launcher Error",
-                targetSpeed - currentVelocity
-        );
-
-        robot.telemetry.addData(
-                "Launcher Motor Output",
-                motorOutput
-        );
-
-        robot.telemetry.addData(
-                "Launcher Controller",
-                "PID ONLY"
-        );
-
-        robot.telemetry.addData(
-                "Launcher Target Acceleration",
-                spinner.getGoal().getAcceleration()
-        );
-
-        robot.telemetry.addData(
-                "Launcher Distance (in)",
-                goalDistance
-        );
-
-        robot.telemetry.addData(
-                "Required Exit Velocity (in/s)",
-                exitVelocity
-        );
-
-        robot.telemetry.addData(
-                "Projectile Flight Time (s)",
-                flightTime
-        );
-
-        robot.telemetry.addData(
-                "Calculated Motor Speed",
-                speed
-        );
-
-        robot.telemetry.addData(
-                "Launcher SOTM",
-                shotOnMove
-        );
     }
 }

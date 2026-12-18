@@ -2,21 +2,24 @@
 <Robot type="FirstInspires-FTC">
     <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
         <LynxModule name="Control Hub" port="173">
-            <goBILDA5202SeriesMotor name="Turret" port="1" />
+            <goBILDA5202SeriesMotor name="Transfer" port="1" />
             <goBILDA5202SeriesMotor name="fl" port="2" />
             <goBILDA5202SeriesMotor name="bl" port="0" />
             <goBILDA5202SeriesMotor name="Intake" port="3" />
             <LynxEmbeddedIMU name="imu" port="0" bus="0" />
             <goBILDAPinpoint name="pinpoint" port="0" bus="1" />
             <DigitalDevice name="transferBreakBeam" port="1"/>
+            <Servo name="turretServo2" port="5" />
         </LynxModule>
         <LynxModule name="Expansion Hub 2" port="2">
             <goBILDA5202SeriesMotor name="br" port="0" />
             <goBILDA5202SeriesMotor name="fr" port="1" />
-            <goBILDA5202SeriesMotor name="Transfer" port="2" />
+            <goBILDA5202SeriesMotor name="Shooter2" port="2" />
             <goBILDA5202SeriesMotor name="Shooter" port="3" />
-            <Servo name="Hood" port="0" />
-            <Servo name="Flap" port="1" />
+            <Servo name="Flap" port="0" />
+            <Servo name="Hood" port="1" />
+            <Servo name="Gate" port="2" />
+            <Servo name="turretServo1" port="5" />
         </LynxModule>
     </LynxUsbDevice>
 </Robot>

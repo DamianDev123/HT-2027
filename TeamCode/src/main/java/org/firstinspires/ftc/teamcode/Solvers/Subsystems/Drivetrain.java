@@ -48,11 +48,6 @@ public class Drivetrain extends SubsystemBase {
     // DRIVE UPDATE
     // ==========================================
 
-    @Override
-    public void periodic() {
-
-
-    }
 
     // ==========================================
     // DRIVER CONTROL
@@ -69,11 +64,6 @@ public class Drivetrain extends SubsystemBase {
                 aligning? alignTo(): turn,
                 robot.getPose().heading()
         );
-
-        robot.telemetry.addData("ClosestAngle", HelpersFunction.getClosestPointHeading(robot.getPose()));
-        robot.telemetry.addData("TargetAngle", robot.getPose().heading());
-        robot.telemetry.addData("CalcPower", alignTo());
-        robot.telemetry.addData("aligning", aligning);
         robot.follower.manual(powers);
     }
 

@@ -2,15 +2,11 @@
 package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.bylazar.telemetry.PanelsTelemetry;
 import com.pedropathing.math.Pose;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
-
-import dev.nextftc.control.ControlSystem;
-import dev.nextftc.control.KineticState;
-import dev.nextftc.control.feedback.PIDCoefficients;
-import dev.nextftc.control.feedforward.BasicFeedforwardParameters;
 
 @Configurable
 public class Turret extends SubsystemBase {
@@ -18,42 +14,46 @@ public class Turret extends SubsystemBase {
     private final Robot robot = Robot.getInstance();
 
     // ==========================================
-    // PID CONTROL
+    // SERVO CONTROL
     // ==========================================
 
-    public static PIDCoefficients turretPid =
-            new PIDCoefficients(0.01, 0, 0);
+    public static double SERVO_CENTER = 0.441;
 
-    public static double velFF = 0;
+    public static double SERVO_PPR =
+            (0.681 - 0.5) / (Math.PI / 2.0);
 
-    public static BasicFeedforwardParameters turretFF =
-            new BasicFeedforwardParameters(0, 0, 0);
+    public static double SERVO_OFFSET = 0.004;
 
-    public static ControlSystem turretController =
-            ControlSystem.builder()
-                    .posPid(turretPid)
-                    .basicFF(turretFF)
-                    .build();
+    public static double SERVO_MIN = 0.0;
+    public static double SERVO_MAX = 1.0;
 
-    // ==========================================
-    // GEAR RATIOS
-    // ==========================================
+    private void setServoAngle(double degrees) {
 
-    public static final double MOTOR_GEAR_RATIO = (1.0+(46.0/11.0));
-    public static final double EXTERNAL_GEAR_RATIO = 73.0 / 11.0;
+        // Enforce mechanical limits
+        degrees = clamp(degrees, MIN_ANGLE, MAX_ANGLE);
 
-    public static final double TICKS_PER_REV =
-            28.0 * MOTOR_GEAR_RATIO * EXTERNAL_GEAR_RATIO;
+        double radians = Math.toRadians(degrees);
 
-    public static final double TICKS_PER_DEGREE =
-            TICKS_PER_REV / 360.0;
+        double position =
+                SERVO_CENTER + SERVO_PPR * radians;
+
+        position = clamp(position, SERVO_MIN, SERVO_MAX);
+
+        robot.turretLeft.set(
+                clamp(position + SERVO_OFFSET, SERVO_MIN, SERVO_MAX)
+        );
+
+        robot.turretRight.set(
+                clamp(position - SERVO_OFFSET, SERVO_MIN, SERVO_MAX)
+        );
+    }
 
     // ==========================================
     // MECHANICAL LIMITS
     // ==========================================
 
-    public static double MIN_ANGLE = -224;
-    public static double MAX_ANGLE = 408;
+    public static double MIN_ANGLE = -180.0;
+    public static double MAX_ANGLE = 180.0;
 
     public static double TOLERANCE = 2.0;
 
@@ -67,30 +67,12 @@ public class Turret extends SubsystemBase {
     // POSITION-DEPENDENT HIVE OFFSET
     // ==========================================
 
-    // These are calibration corrections based on
-    // the robot's position around the hive.
-    //
-    // They are NOT based on robot heading.
-    //
-    // Position angle:
-    // 0   = robot is to the right of hive
-    // 90  = robot is above hive
-    // 180 = robot is to the left of hive
-    //
-    // Values are in degrees.
-
-    public static double OFFSET_0 = -9;
-    public static double OFFSET_1 = 9;
+    public static double OFFSET_0 = 0;
+    public static double OFFSET_1 = 0;
 
     // ==========================================
     // TURRET PHYSICAL OFFSET
     // ==========================================
-
-    // Distance from robot localization origin
-    // to turret pivot, in inches.
-    //
-    // Positive X = robot forward.
-    // Positive Y = robot left.
 
     public static double TURRET_OFFSET_X = 0;
     public static double TURRET_OFFSET_Y = 0;
@@ -119,16 +101,7 @@ public class Turret extends SubsystemBase {
     }
 
     private double wrapDegrees(double angle) {
-
-        while (angle > 180) {
-            angle -= 360;
-        }
-
-        while (angle < -180) {
-            angle += 360;
-        }
-
-        return angle;
+        return ((angle + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
     }
     public static double getHiveOffset(double robotX, double robotY) {
 
@@ -136,12 +109,9 @@ public class Turret extends SubsystemBase {
 
         Pose hivePose = robot.getHive();
 
-        // Position relative to hive.
         double deltaX = robotX - hivePose.x();
         double deltaY = robotY - hivePose.y();
 
-        // Position angle around hive.
-        // Independent of robot heading.
         double positionAngle = Math.toDegrees(
                 Math.atan2(deltaY, deltaX)
         );
@@ -154,50 +124,22 @@ public class Turret extends SubsystemBase {
                 0, 45, 90, 135, 180
         };
 
-
-
-
         return robot.hiveIndex == 0
-                ? OFFSET_0
-                : -OFFSET_1;
+                ? getHiveOffset(deltaX)
+                : -getHiveOffset(deltaX);
     }
 
     private double getClosestValidAngle(double angle) {
 
-        double bestAngle = clamp(angle, MIN_ANGLE, MAX_ANGLE);
-
-        double bestDistance = Math.abs(bestAngle - currentAngle);
-
-        for (int i = -3; i <= 3; i++) {
-
-            double candidate = angle + (360.0 * i);
-
-            if (candidate < MIN_ANGLE || candidate > MAX_ANGLE) {
-                continue;
-            }
-
-            double distance = Math.abs(candidate - currentAngle);
-
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestAngle = candidate;
-            }
-        }
-
-        return bestAngle;
+        return clamp(angle, MIN_ANGLE, MAX_ANGLE);
     }
 
     // ==========================================
     // POSITION-DEPENDENT OFFSET INTERPOLATION
     // ==========================================
 
-    /**
-     * Calculates the optimal correction based on
-     * the robot's position angle around the hive.
-     *
-     * Robot heading is not used.
-     */
     private double getOptimalHiveOffset(double positionAngle) {
+
         return robot.hiveIndex == 0
                 ? OFFSET_0
                 : -OFFSET_1;
@@ -229,127 +171,49 @@ public class Turret extends SubsystemBase {
     // HIVE ANGLE CALCULATION
     // ==========================================
 
-    /**
-     * Calculates the turret target using:
-     *
-     * 1. Robot position relative to hive.
-     * 2. Position-dependent shooting correction.
-     * 3. Robot heading for turret-relative conversion.
-     * 4. Actual turret pivot position.
-     */
-    public static double MAX_LEFT = 5.19685;
-    public static double MAX_RIGHT = 138.80315;
+    public static double offset = 0;
+    public static double getHiveOffset(double deltaX){
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("deltaX",deltaX);
+        return -0.05*(deltaX*deltaX)-0.6;
+    }
 
-    public static double TARGET_LEFT = 49.25;
-    public static double TARGET_RIGHT = 69.25;
     public double getHiveAngle() {
 
         Pose robotPose = robot.getRawPose();
         Pose hivePose = robot.getHive();
 
-        // ======================================
-        // ROBOT POSITION RELATIVE TO HIVE
-        // ======================================
-
         double deltaX = robotPose.x() - hivePose.x();
         double deltaY = robotPose.y() - hivePose.y();
-        double targetX = TARGET_LEFT
-                + (robotPose.x() - MAX_LEFT)
-                / (MAX_RIGHT - MAX_LEFT)
-                * (TARGET_RIGHT - TARGET_LEFT);
 
-        // Keep target within interpolation range.
-        double minTargetX = Math.min(TARGET_LEFT, TARGET_RIGHT);
-        double maxTargetX = Math.max(TARGET_LEFT, TARGET_RIGHT);
-        deltaX = targetX;
-
-        // Position angle around hive.
-        // Independent of robot heading.
-
-        double positionAngle = Math.toDegrees(
-                Math.atan2(deltaY, deltaX)
+        double positionAngle = wrapDegrees(
+                Math.toDegrees(Math.atan2(deltaY, deltaX))
         );
 
         positionAngle = wrapDegrees(positionAngle);
 
-        // ======================================
-        // FIND OPTIMAL CORRECTION
-        // ======================================
-
-        double optimalOffset =
-                getOptimalHiveOffset(positionAngle);
-
-        // ======================================
-        // ACTUAL TURRET PIVOT POSITION
-        // ======================================
+        double optimalOffset = getOptimalHiveOffset(positionAngle);
 
         double turretX = getTurretPivotX(robotPose);
         double turretY = getTurretPivotY(robotPose);
 
-        // Vector from turret pivot to hive.
         double turretDeltaX = hivePose.x() - turretX;
         double turretDeltaY = hivePose.y() - turretY;
 
-        // ======================================
-        // FIELD-RELATIVE AIMING ANGLE
-        // ======================================
-
-        double fieldAngle = Math.toDegrees(
-                Math.atan2(turretDeltaY, turretDeltaX)
+        double fieldAngle = wrapDegrees(
+                Math.toDegrees(Math.atan2(turretDeltaY, turretDeltaX))
         );
 
-        // Convert to robot-relative angle.
-        double robotHeading = Math.toDegrees(
-                robotPose.heading()
+        double robotHeading = wrapDegrees(
+                Math.toDegrees(robotPose.heading())
         );
 
-        double angle = fieldAngle - robotHeading;
+        double angle = wrapDegrees(fieldAngle - robotHeading);
 
-        // Apply position-dependent correction.
         angle += robot.hiveIndex == 0
                 ? optimalOffset
                 : -optimalOffset;
 
-        // ======================================
-        // TELEMETRY
-        // ======================================
-
-        robot.telemetry.addData(
-                "Hive Position Angle",
-                positionAngle
-        );
-
-        robot.telemetry.addData(
-                "Optimal Hive Offset",
-                optimalOffset
-        );
-
-        robot.telemetry.addData(
-                "Hive Field Angle",
-                fieldAngle
-        );
-
-        robot.telemetry.addData(
-                "Robot Heading",
-                robotHeading
-        );
-
-        robot.telemetry.addData(
-                "Turret Pivot X",
-                turretX
-        );
-
-        robot.telemetry.addData(
-                "Turret Pivot Y",
-                turretY
-        );
-
-        robot.telemetry.addData(
-                "Hive Turret Target",
-                -angle
-        );
-
-        return -angle;
+        return wrapDegrees(-angle);
     }
 
     // ==========================================
@@ -369,12 +233,7 @@ public class Turret extends SubsystemBase {
 
         targetAngularVelocity = angularVelocity;
 
-        double targetTicks =
-                TargetAngle * TICKS_PER_DEGREE;
-
-        turretController.setGoal(
-                new KineticState(targetTicks, 0)
-        );
+        setServoAngle(TargetAngle);
     }
 
     // ==========================================
@@ -389,7 +248,7 @@ public class Turret extends SubsystemBase {
         shotOnMove = true;
         AUTO_ALIGN = false;
 
-        setTargetAngle(angle, angularVelocity);
+        //setTargetAngle(angle, angularVelocity);
     }
 
     public void clearShotOnMoveTarget() {
@@ -415,104 +274,28 @@ public class Turret extends SubsystemBase {
     }
 
     // ==========================================
-    // PID UPDATE
-    // ==========================================
-
-    private void update() {
-
-        if (!enabled) {
-            robot.turretMotor.set(0);
-            return;
-        }
-
-        double currentPosition =
-                robot.turretEncoder.getPosition();
-
-        double pidOutput = turretController.calculate(
-                new KineticState(currentPosition, 0)
-        );
-
-        double velocityOutput =
-                velFF * targetAngularVelocity;
-
-        double output = pidOutput + velocityOutput;
-
-        robot.turretMotor.set(
-                clamp(output, -1, 1)
-        );
-    }
-
-    // ==========================================
     // TURRET UPDATE
     // ==========================================
 
     public void updateTurret() {
 
-        currentAngle =
-                robot.turretEncoder.getPosition()
-                        / TICKS_PER_DEGREE;
+        currentAngle = TargetAngle;
 
         Near = Math.abs(
                 TargetAngle - currentAngle
         ) <= TOLERANCE;
-
-        update();
     }
-
-    // ==========================================
-    // ENABLE / DISABLE
-    // ==========================================
-
-    public void stop() {
-
-        enabled = false;
-        targetAngularVelocity = 0;
-
-        robot.turretMotor.set(0);
-    }
-
-    public void enable() {
-        enabled = true;
-    }
-
-    // ==========================================
-    // PERIODIC
-    // ==========================================
 
     @Override
     public void periodic() {
 
         if (!enabled) {
-            robot.turretMotor.set(0);
             return;
         }
 
-        // Automatic alignment must not overwrite
-        // a shot-on-the-move target.
-        if (AUTO_ALIGN && !shotOnMove) {
-            setTargetAngle(getHiveAngle());
-        }
+        setTargetAngle(getHiveAngle());
+
 
         updateTurret();
-
-        robot.telemetry.addData(
-                "Turret Target",
-                TargetAngle
-        );
-
-        robot.telemetry.addData(
-                "Turret Current",
-                currentAngle
-        );
-
-        robot.telemetry.addData(
-                "Turret Near",
-                Near
-        );
-
-        robot.telemetry.addData(
-                "Turret Velocity FF",
-                targetAngularVelocity
-        );
     }
 }

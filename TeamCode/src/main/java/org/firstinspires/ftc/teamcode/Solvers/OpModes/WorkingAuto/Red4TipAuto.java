@@ -7,6 +7,7 @@ import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.command.CommandOpMode;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
+import com.seattlesolvers.solverslib.command.WaitUntilCommand;
 import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
@@ -35,19 +36,18 @@ public class Red4TipAuto extends CommandOpMode {
         schedule(new SequentialCommandGroup(
 
                 // Wait before starting
-                new WaitCommand(2000),
+                new WaitUntilCommand(robot.launcher.isAtSpeed),
+                new WaitCommand(100),
 
                 // Shoot preload
                 storage.shootCommand(),
-                new WaitCommand(600),
-                storage.stopShootingCommand(),
 
                 // First pickup
-                storage.Intake,
+                storage.Intake(),
                 new WaitCommand(1000),
                 new FollowPathCommand(follower, paths.toIntakePoint1()),
                 new WaitCommand(500),
-                storage.Outake,
+                storage.Stop(),
 
                 // First shooting position
                 new FollowPathCommand(follower, paths.toShootingPoint1()),
@@ -55,41 +55,35 @@ public class Red4TipAuto extends CommandOpMode {
 
                 // Shoot first pickup
                 storage.shootCommand(),
-                new WaitCommand(600),
-                storage.stopShootingCommand(),
 
                 // Second pickup
-                storage.Intake,
+                storage.Intake(),
                 new WaitCommand(1000),
                 new FollowPathCommand(follower, paths.toIntakePoint2()),
                 new WaitCommand(500),
                 storage.actuateFlap,
                 // Second shooting position
                 new FollowPathCommand(follower, paths.toShootPoint2()),
-                storage.Outake,
+                storage.Stop(),
                 new WaitCommand(2500),
 
                 // Shoot second pickup
                 storage.shootCommand(),
-                new WaitCommand(600),
-                storage.stopShootingCommand(),
 
                 // Third pickup
-                storage.Intake,
+                storage.Intake(),
                 new WaitCommand(1000),
                 new FollowPathCommand(follower, paths.toIntakePoint3()),
                 new WaitCommand(500),
 
                 // Third shooting position
                 new FollowPathCommand(follower, paths.toShootPoint3()),
-                storage.Outake,
+                storage.Stop(),
                 new WaitCommand(2500),
                 storage.actuateFlap,
 
                 // Shoot third pickup
                 storage.shootCommand(),
-                new WaitCommand(600),
-                storage.stopShootingCommand(),
 
                 // Park
                 new FollowPathCommand(follower, paths.toPark())

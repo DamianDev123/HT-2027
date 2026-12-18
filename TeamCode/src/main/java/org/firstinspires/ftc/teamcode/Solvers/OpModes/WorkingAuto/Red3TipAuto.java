@@ -5,6 +5,7 @@ import com.pedropathing.follower.Follower;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import com.seattlesolvers.solverslib.command.CommandScheduler;
+import com.seattlesolvers.solverslib.command.CommandOpMode;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.seattlesolvers.solverslib.command.WaitUntilCommand;
@@ -15,7 +16,7 @@ import org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto.Paths.Red3TipP
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
 
 @Autonomous(name = "Red 3 Tip Auto", group = "Red")
-public class Red3TipAuto extends com.seattlesolvers.solverslib.command.CommandOpMode {
+public class Red3TipAuto extends CommandOpMode {
 
     private final Robot robot = Robot.getInstance();
 
@@ -25,90 +26,97 @@ public class Red3TipAuto extends com.seattlesolvers.solverslib.command.CommandOp
 
     @Override
     public void initialize() {
-
         robot.init(hardwareMap, telemetry);
 
         follower = robot.follower;
         storage = new Storage();
 
+        // Set starting position
         follower.setPose(paths.getStartPose());
-
-        robot.flap.set(Storage.flapUp);
-
+        Robot.autoInitialied = true;
         schedule(new SequentialCommandGroup(
 
-                // PRELOAD SHOOTING
-                //new WaitUntilCommand(robot.launcher.isAtSpeed),
-                new WaitCommand(200),
+                // Wait for launcher
+                new WaitUntilCommand(robot.launcher.isAtSpeed),
+                new WaitCommand(100),
+                storage.FlapUp(),
+
+                // Shoot preload
                 storage.shootCommand(),
-                new WaitCommand(2500),
-                storage.stopShootingCommand(),
 
-                // FIRST PICKUP
-                storage.Intake,
-                new WaitCommand(1500),
-                new FollowPathCommand(follower, paths.toIntakePoint1()),
+                // First pickup
+                storage.Intake(),
                 new WaitCommand(500),
-                storage.Outake,
+                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(3000),
+                new FollowPathCommand(follower, paths.toIntakeRetry()),
+                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(500),
+                new WaitCommand(500),
+                storage.Stop(),
 
-                // FIRST SHOOTING POSITION
-                new FollowPathCommand(follower, paths.toShootingPoint1()),
-                new WaitCommand(1500),
+                // First shooting position
+
+                new WaitCommand(50),
+                new FollowPathCommand(follower, paths.toShoot1()),
+
+                new WaitCommand(500),
+
+                // Shoot first pickup
                 storage.shootCommand(),
-                new WaitCommand(1200),
-                storage.stopShootingCommand(),
 
-                // SECOND PICKUP
-                storage.actuateFlap,
-                storage.Intake,
-                new WaitCommand(1000),
-                new FollowPathCommand(follower, paths.toIntakePoint2())
-                        .withTimeout(2000),
+                // Second pickup
+                storage.FlapDown(),
+                storage.Intake(),
                 new WaitCommand(500),
-
-                // SECOND SHOOTING POSITION
-                new FollowPathCommand(follower, paths.toShootPoint2()),
-                storage.Outake,
-                new WaitCommand(2500),
+                new FollowPathCommand(follower, paths.toIntake2()).withTimeout(2000),
+                new WaitCommand(50),
+                storage.Stop(),
                 storage.shootCommand(),
-                new WaitCommand(1000),
-                storage.stopShootingCommand(),
+                storage.FlapUp(),
 
-                // THIRD PICKUP
-                storage.actuateFlap,
-                storage.Intake,
+                // Third pickup
+                storage.Intake(),
+                storage.FlapDown(),
+                new FollowPathCommand(follower, paths.toIntake3()).withTimeout(3000),
                 new WaitCommand(500),
-                new FollowPathCommand(follower, paths.toIntakePoint3()),
+                storage.Stop(),
+                storage.FlapUp(),
+
+                new WaitCommand(50),
+                // Second shooting position
+                new FollowPathCommand(follower, paths.toShoot2()),
                 new WaitCommand(500),
 
-                // THIRD SHOOTING POSITION
-                new FollowPathCommand(follower, paths.toShootPoint3()),
-                new WaitCommand(500),
+                // Shoot second pickup
                 storage.shootCommand(),
-                new WaitCommand(1000),
-                storage.stopShootingCommand(),
 
-                // PARK
-                new FollowPathCommand(follower, paths.toPark())
+                // Fourth pickup
+                storage.Intake(),
+                new WaitCommand(500),
+                new FollowPathCommand(follower, paths.toIntake4()),
+                new WaitCommand(500),
+                storage.Stop(),
+
+                // Third shooting position
+
+                new WaitCommand(50),
+                new FollowPathCommand(follower, paths.toShoot3()),
+                new WaitCommand(500),
+
+                // Shoot third pickup
+                storage.shootCommand()
 
         ));
     }
 
     @Override
     public void run() {
-
         super.run();
-
         CommandScheduler.getInstance().run();
-
-        robot.drivetrain.stopAligning();
 
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
-        telemetry.addData(
-                "Heading",
-                Math.toDegrees(follower.pose().heading())
-        );
+        telemetry.addData("Heading",
+                Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Storage Full", Storage.full);
 
         telemetry.update();

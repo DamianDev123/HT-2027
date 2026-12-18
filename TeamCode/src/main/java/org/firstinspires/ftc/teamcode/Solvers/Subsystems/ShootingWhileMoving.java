@@ -3,12 +3,8 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.math.Pose;
-import com.qualcomm.hardware.bosch.BNO055IMU;
-import com.qualcomm.hardware.bosch.JustLoggingAccelerationIntegrator;
-import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
-import org.firstinspires.ftc.robotcore.external.navigation.Acceleration;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
 @Configurable
@@ -16,9 +12,10 @@ public class ShootingWhileMoving extends SubsystemBase {
 
     private final Robot robot = Robot.getInstance();
 
-    // ---------------- CONFIGURATION ----------------
+    // ==========================================
+    // CONFIGURATION
+    // ==========================================
 
-    // Velocity and acceleration low-pass filters
     public static double velocityFilterAlpha = 0.35;
     public static double accelerationFilterAlpha = 0.20;
 
@@ -27,14 +24,15 @@ public class ShootingWhileMoving extends SubsystemBase {
     public static double ANGULAR_VELOCITY_DEADBAND = 200000.0;
     public static double ACCELERATION_DEADBAND = 20.0;
 
-
     // Sampling interval
     public static double SAMPLING_DT = 0.02;
 
     // Additional turret offset, in radians
     public static double turretOffset = 0.0;
 
-    // ---------------- MOTION ESTIMATION ----------------
+    // ==========================================
+    // MOTION ESTIMATION
+    // ==========================================
 
     private double filteredVx = 0;
     private double filteredVy = 0;
@@ -47,12 +45,15 @@ public class ShootingWhileMoving extends SubsystemBase {
     private double previousVy = 0;
 
     private long previousTime = 0;
+
     public static double flytimeOffset = 0.0;
     public static double flytimeScalar = 2;
 
     private boolean motionInitialized = false;
 
-    // ---------------- SHOT SOLUTION ----------------
+    // ==========================================
+    // SHOT SOLUTION
+    // ==========================================
 
     public static class ShotSolution {
 
@@ -75,6 +76,7 @@ public class ShootingWhileMoving extends SubsystemBase {
 
         public final double predictedHeading;
 
+        public final double hoodAngle;
         public ShotSolution(
                 double distance,
                 double tof,
@@ -83,6 +85,7 @@ public class ShootingWhileMoving extends SubsystemBase {
                 double distanceRate,
                 double wheelSpeed,
                 double wheelAcceleration,
+                double hoodAngle,
                 double robotVelocityX,
                 double robotVelocityY,
                 double robotAccelerationX,
@@ -108,10 +111,13 @@ public class ShootingWhileMoving extends SubsystemBase {
             this.robotAccelerationY = robotAccelerationY;
 
             this.predictedHeading = predictedHeading;
+            this.hoodAngle = hoodAngle;
         }
     }
 
-    // ---------------- HELPERS ----------------
+    // ==========================================
+    // HELPERS
+    // ==========================================
 
     private double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(value, max));
@@ -123,13 +129,19 @@ public class ShootingWhileMoving extends SubsystemBase {
 
     public double getFlyTime(double distance) {
 
-        return robot.launcher.calculateFlightTime(distance)+flytimeOffset;
+        return robot.launcher.calculateFlightTime(distance)
+                + flytimeOffset;
     }
 
     private double getWheelSpeed(double distance) {
 
-        return robot.launcher.calculateMotorSpeed(robot.launcher.calculateExitVelocity(distance))+robot.follower.velocity().linSpeed()*flytimeScalar;
+        return robot.launcher.getFlywheelSpeed(distance);
     }
+    private double getHoodAngle(double distance) {
+
+        return robot.launcher.getHoodPos(distance);
+    }
+
     private double sampleRate(
             double distance,
             double distanceRate
@@ -144,7 +156,9 @@ public class ShootingWhileMoving extends SubsystemBase {
         return (futureSpeed - currentSpeed) / SAMPLING_DT;
     }
 
-    // ---------------- MOTION UPDATE ----------------
+    // ==========================================
+    // MOTION UPDATE
+    // ==========================================
 
     /**
      * Call once per robot loop, after follower.update().
@@ -191,7 +205,9 @@ public class ShootingWhileMoving extends SubsystemBase {
             return;
         }
 
-        // ---------------- FILTER VELOCITY ----------------
+        // ======================================
+        // FILTER VELOCITY
+        // ======================================
 
         filteredVx = lerp(
                 filteredVx,
@@ -211,7 +227,9 @@ public class ShootingWhileMoving extends SubsystemBase {
                 velocityFilterAlpha
         );
 
-        // ---------------- STATIONARY DETECTION ----------------
+        // ======================================
+        // STATIONARY DETECTION
+        // ======================================
 
         double speed = Math.hypot(
                 filteredVx,
@@ -229,8 +247,9 @@ public class ShootingWhileMoving extends SubsystemBase {
             previousVx = 0;
             previousVy = 0;
 
-            // Stop angular velocity noise too
-            if (Math.abs(filteredOmega) < ANGULAR_VELOCITY_DEADBAND) {
+            if (Math.abs(filteredOmega) <
+                    ANGULAR_VELOCITY_DEADBAND) {
+
                 filteredOmega = 0;
             }
 
@@ -239,14 +258,19 @@ public class ShootingWhileMoving extends SubsystemBase {
             return;
         }
 
-        // ---------------- CALCULATE ACCELERATION ----------------
+        // ======================================
+        // CALCULATE ACCELERATION
+        // ======================================
+
         double measuredAx = 0;
-
         double measuredAy = 0;
-        robot.telemetry.addData("ME", measuredAy);
 
+        robot.telemetry.addData("ME", measuredAy);
         robot.telemetry.addData("MX", measuredAx);
-        // ---------------- FILTER ACCELERATION ----------------
+
+        // ======================================
+        // FILTER ACCELERATION
+        // ======================================
 
         filteredAx = lerp(
                 filteredAx,
@@ -260,7 +284,9 @@ public class ShootingWhileMoving extends SubsystemBase {
                 accelerationFilterAlpha
         );
 
-        // ---------------- ACCELERATION DEADBAND ----------------
+        // ======================================
+        // ACCELERATION DEADBAND
+        // ======================================
 
         if (Math.abs(filteredAx) < ACCELERATION_DEADBAND) {
             filteredAx = 0;
@@ -270,13 +296,19 @@ public class ShootingWhileMoving extends SubsystemBase {
             filteredAy = 0;
         }
 
-        // ---------------- ANGULAR VELOCITY DEADBAND ----------------
+        // ======================================
+        // ANGULAR VELOCITY DEADBAND
+        // ======================================
 
-        if (Math.abs(filteredOmega) < ANGULAR_VELOCITY_DEADBAND) {
+        if (Math.abs(filteredOmega) <
+                ANGULAR_VELOCITY_DEADBAND) {
+
             filteredOmega = 0;
         }
 
-        // ---------------- SAVE PREVIOUS VALUES ----------------
+        // ======================================
+        // SAVE PREVIOUS VALUES
+        // ======================================
 
         previousVx = filteredVx;
         previousVy = filteredVy;
@@ -284,7 +316,9 @@ public class ShootingWhileMoving extends SubsystemBase {
         previousTime = now;
     }
 
-    // ---------------- PREDICTED POSE ----------------
+    // ==========================================
+    // PREDICTED POSE
+    // ==========================================
 
     public Pose getExpectedPose(Pose currentPose) {
 
@@ -319,13 +353,18 @@ public class ShootingWhileMoving extends SubsystemBase {
         );
     }
 
-    // ---------------- SHOT CALCULATION ----------------
+    // ==========================================
+    // SHOT CALCULATION
+    // ==========================================
 
     public ShotSolution calculate(Pose turretPose) {
 
         Pose goal = robot.getHive();
 
-        // Current filtered robot motion
+        // ======================================
+        // CURRENT FILTERED ROBOT MOTION
+        // ======================================
+
         double vx = filteredVx;
         double vy = filteredVy;
         double omega = filteredOmega;
@@ -333,7 +372,9 @@ public class ShootingWhileMoving extends SubsystemBase {
         double ax = filteredAx;
         double ay = filteredAy;
 
-        // ---------------- TIME OF FLIGHT ----------------
+        // ======================================
+        // TIME OF FLIGHT
+        // ======================================
 
         double initialDistance = Math.hypot(
                 goal.x() - turretPose.x(),
@@ -342,7 +383,9 @@ public class ShootingWhileMoving extends SubsystemBase {
 
         double tof = getFlyTime(initialDistance);
 
-        // ---------------- PREDICT FUTURE POSITION ----------------
+        // ======================================
+        // PREDICT FUTURE POSITION
+        // ======================================
 
         double futureX =
                 turretPose.x()
@@ -368,32 +411,24 @@ public class ShootingWhileMoving extends SubsystemBase {
             distance = 1e-6;
         }
 
-        // ---------------- TURRET ANGLE ----------------
+        // ======================================
+        // TURRET ANGLE
+        // ======================================
 
-        // ---------------- TURRET ANGLE ----------------
-
-        // Field-relative direction to hive.
         double fieldAngle = Math.atan2(dy, dx);
 
-        // Calculate position-dependent offset using
-        // predicted position at projectile arrival.
-        //
-        // This is NOT based on robot heading.
+        // Position-dependent hive offset
         double hiveOffset = Math.toRadians(
                 Turret.getHiveOffset(futureX, futureY)
         );
 
-        // Preserve your existing launcher adjustment.
-        if (Launcher.servoPos > 0.72) {
-            hiveOffset += Math.PI;
-        }
-
-        // Calculate turret target.
         double wantedTurretAngle =
                 -(fieldAngle - futureHeading + hiveOffset)
                         + turretOffset;
 
-        // ---------------- TURRET ANGULAR VELOCITY ----------------
+        // ======================================
+        // TURRET ANGULAR VELOCITY
+        // ======================================
 
         double lineOfSightRate =
                 (dy * vx - dx * vy) / r2;
@@ -401,23 +436,31 @@ public class ShootingWhileMoving extends SubsystemBase {
         double wantedTurretVelocity =
                 omega - lineOfSightRate;
 
-        // ---------------- DISTANCE RATE ----------------
+        // ======================================
+        // DISTANCE RATE
+        // ======================================
 
         double distanceRate =
                 (dx * vx + dy * vy) / distance;
 
-        // ---------------- FLYWHEEL ----------------
+        // ======================================
+        // FLYWHEEL
+        // ======================================
 
         double wantedWheelSpeed = getWheelSpeed(distance);
+        double wantedHoodAngle = getWheelSpeed(distance);
+
 
         double wantedWheelAcceleration = sampleRate(
                 distance,
                 distanceRate
         );
 
-        // ---------------- RETURN ----------------
+        // ======================================
+        // BUILD SHOT SOLUTION
+        // ======================================
 
-        return new ShotSolution(
+        ShotSolution solution = new ShotSolution(
                 distance,
                 tof,
                 Math.toDegrees(wantedTurretAngle),
@@ -425,29 +468,42 @@ public class ShootingWhileMoving extends SubsystemBase {
                 distanceRate,
                 wantedWheelSpeed,
                 wantedWheelAcceleration,
+                wantedHoodAngle,
                 vx,
                 vy,
                 ax,
                 ay,
                 futureHeading
         );
+
+        // ======================================
+        // LAUNCHER + HOOD INTEGRATION
+        // ======================================
+
+        robot.launcher.setShotOnMoveTarget(
+                solution.wheelSpeed,
+                solution.wheelAcceleration,
+                solution.distance
+        );
+
+        return solution;
     }
 
-    // ---------------- TELEMETRY ----------------
+    // ==========================================
+    // CLEAR SHOOTING WHILE MOVING
+    // ==========================================
+
+    public void stopShootingWhileMoving() {
+
+        robot.launcher.clearShotOnMoveTarget();
+    }
+
+    // ==========================================
+    // TELEMETRY
+    // ==========================================
 
     public void addTelemetry() {
 
-        robot.telemetry.addData("SOTM Vx", filteredVx);
-        robot.telemetry.addData("SOTM Vy", filteredVy);
 
-        robot.telemetry.addData("SOTM Ax", filteredAx);
-        robot.telemetry.addData("SOTM Ay", filteredAy);
-
-        robot.telemetry.addData("SOTM Omega", filteredOmega);
-
-        robot.telemetry.addData(
-                "SOTM Speed",
-                Math.hypot(filteredVx, filteredVy)
-        );
     }
 }
