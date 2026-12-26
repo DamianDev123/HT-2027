@@ -3,9 +3,8 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.bylazar.telemetry.PanelsTelemetry;
-import com.seattlesolvers.solverslib.command.SubsystemBase;
+import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 import com.seattlesolvers.solverslib.util.InterpLUT;
-import com.seattlesolvers.solverslib.util.LUT;
 
 import org.firstinspires.ftc.teamcode.Globals.Constants;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
@@ -54,12 +53,10 @@ public class Launcher extends SubsystemBase {
 
     public static double shooterHeight = 6.0;
     public static double hiveHeightT = 74.0;
-    public static double kP = 0.003;
-    public static double kS = 0.0;
     public static double shootingAngle = 75.0;
     public static double gravity = 386.09;
 
-    public static double offsetR = 50;
+    public static double offsetR = 0;
     public static double hoodOffset = 0.0;
 
     // ==========================================
@@ -69,26 +66,28 @@ public class Launcher extends SubsystemBase {
     InterpLUT hoodAngleLUT = new InterpLUT();
 
     InterpLUT wheelSpeedLUT = new InterpLUT();
-    public static double velMultiplier = 1.22;
+
     public Launcher(){
-        wheelSpeedLUT.add(21.0, 1630.0);
-        wheelSpeedLUT.add(32.0, 1630.0);
-        wheelSpeedLUT.add(39.0, 1630.0);
-        wheelSpeedLUT.add(51.0, 1740.0);
-        wheelSpeedLUT.add(56.0, 1840.0);
-        wheelSpeedLUT.add(66.0, 1860.0);
-        wheelSpeedLUT.add(72.0, 1880.0);
-        wheelSpeedLUT.add(79.0, 2000.0);
+        wheelSpeedLUT.add(23.0, 1650.0);
+        wheelSpeedLUT.add(31.0, 1660.0);
+        wheelSpeedLUT.add(43.0, 1700.0);
+        wheelSpeedLUT.add(46.0, 1720.0);
+        wheelSpeedLUT.add(51.0, 1800.0);
+        wheelSpeedLUT.add(59.0, 1870.0);
+        wheelSpeedLUT.add(64.0, 1900.0);
+        wheelSpeedLUT.add(75.0, 1920.0);
+        wheelSpeedLUT.add(89.0, 1980.0);
         wheelSpeedLUT.createLUT();
 
-        hoodAngleLUT.add(21.0, 0.7);
-        hoodAngleLUT.add(32.0, 0.74);
-        hoodAngleLUT.add(39.0, 0.76);
-        hoodAngleLUT.add(51.0, 0.78);
-        hoodAngleLUT.add(56.0, 0.78);
-        hoodAngleLUT.add(66.0, 0.79);
-        hoodAngleLUT.add(72.0, 0.81);
-        hoodAngleLUT.add(79.0, 0.81);
+        hoodAngleLUT.add(23.0, 0.69);
+        hoodAngleLUT.add(31.0, 0.72);
+        hoodAngleLUT.add(43.0, 0.74);
+        hoodAngleLUT.add(46.0, 0.755);
+        hoodAngleLUT.add(51.0, 0.785);
+        hoodAngleLUT.add(59.0, 0.795);
+        hoodAngleLUT.add(64.0, 0.805);
+        hoodAngleLUT.add(75.0, 0.815);
+        hoodAngleLUT.add(89.0, 0.825);
         hoodAngleLUT.createLUT();
     }
 
@@ -96,10 +95,6 @@ public class Launcher extends SubsystemBase {
     // SHOOTING WHILE MOVING
     // ==========================================
 
-    private boolean shotOnMove = false;
-
-    private double shotSpeed = 0;
-    private double shotAcceleration = 0;
     // ==========================================
     // CONTROLLER STATE
     // ==========================================
@@ -111,13 +106,10 @@ public class Launcher extends SubsystemBase {
             enabled &&
                     targetSpeed > 20 &&
                     Math.abs(
-                            targetSpeed -
-                                    -robot.launchEncoder.getCorrectedVelocity()
+                            targetSpeed + robot.launchEncoder.getCorrectedVelocity()
                     ) <= velocityTolerance;
 
-    // ==========================================
-    // HELPERS
-    // ==========================================
+
 
     private double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(value, max));
@@ -183,14 +175,6 @@ public class Launcher extends SubsystemBase {
     // ==========================================
 
     public void setGoal(double targetSpeed) {
-        setGoal(targetSpeed, 0);
-    }
-
-    public void setGoal(
-            double targetSpeed,
-            double targetAcceleration
-    ) {
-
         this.targetSpeed = Math.max(
                 Constants.LAUNCHER_MIN_VELOCITY,
                 Math.min(
@@ -205,25 +189,6 @@ public class Launcher extends SubsystemBase {
     // ==========================================
 
 
-    public void setShotOnMoveTarget(
-            double targetSpeed,
-            double targetAcceleration,
-            double targetHood
-    ) {
-
-        shotOnMove = true;
-
-        shotSpeed = targetSpeed;
-        shotAcceleration = targetAcceleration;
-    }
-
-    public void clearShotOnMoveTarget() {
-
-        shotOnMove = false;
-
-        shotSpeed = 0;
-        shotAcceleration = 0;
-    }
 
 
     public void update() {
@@ -232,10 +197,6 @@ public class Launcher extends SubsystemBase {
 
         double velocity =
                 -robot.launchEncoder.getCorrectedVelocity();
-
-        if (target <= 0) {
-            motorOutput = 0;
-        }
 
         if (target <= 0) {
             motorOutput = 0;
@@ -301,18 +262,15 @@ public class Launcher extends SubsystemBase {
         // Manual mode
         else if (manual) {
 
-            setGoal(manualSpeed, 0);
+            setGoal(manualSpeed);
         }
 
         // Shooting while moving
-        else if (shotOnMove) {
+        else if (Robot.shootingWhileMovingEnabled) {
 
-            setGoal(
-                    shotSpeed,
-                    shotAcceleration
-            );
+            setGoal(ShootingWhileMoving.getFlywheelTicks());
 
-            hoodPos = getHoodPos(robot.getGoalDistance());
+            hoodPos = getHoodPos(ShootingWhileMoving.getHoodAngle());
 
         }
 
@@ -325,7 +283,7 @@ public class Launcher extends SubsystemBase {
 
             hoodPos = getHoodPos(robot.getGoalDistance());
 
-            setGoal(speed, 0);
+            setGoal(speed);
         }
         // Update flywheel
         update();

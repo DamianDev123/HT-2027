@@ -8,6 +8,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
@@ -17,17 +18,20 @@ import com.seattlesolvers.solverslib.hardware.servos.ServoEx;
 import androidx.annotation.NonNull;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.ShootingWhileMoving;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Turret;
 import org.firstinspires.ftc.teamcode.helpers.Drawing;
+import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 
-import java.io.File;
 import java.util.List;
-import java.util.Objects;
+
+import dev.anygeneric.blazeftc.BlazeDummyPlug;
+import dev.anygeneric.blazeftc.Hub;
+import dev.anygeneric.blazeftc_pedro.Pedro3SingleDataLocalizer;
+import kotlin.Unit;
 
 @Configurable
 public class Robot extends com.seattlesolvers.solverslib.command.Robot {
@@ -58,7 +62,7 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
     public DigitalChannel breakBeam1;
 
-    public static double hiveOffset = -5;
+    public static double hiveOffset = 0;
 
     // ---------------- SUBSYSTEMS ----------------
 
@@ -68,14 +72,13 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     public Drivetrain drivetrain;
 
     public ShootingWhileMoving sotm;
+    public List<SubsystemBase> subsystems;
+
 
     // ---------------- OTHER ----------------
 
     public Telemetry telemetry;
 
-    public File file;
-
-    public LynxModule ex;
     public List<LynxModule> hubs;
 
     HardwareMap.DeviceMapping<VoltageSensor> voltageSensor;
@@ -91,27 +94,21 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     // ---------------- INITIALIZATION ----------------
 
     public void init(HardwareMap hwMap, Telemetry telemetry) {
-
+        BlazeDummyPlug.initializeBlazeFTC(hwMap);
+        BlazeDummyPlug.engageMotorAccel(hwMap);
         this.telemetry = telemetry;
+
+
+        BlazeDummyPlug.engageBulkReadAcceleration(hwMap, Hub.CtrlHub, 1, () -> { subsystems.forEach(SubsystemBase::onNewCtrlHubBulkData); return Unit.INSTANCE; });
+
         follower = org.firstinspires.ftc.teamcode.pedro.Constants.create(hwMap);
+        Pedro3SingleDataLocalizer.setupPinpoint(follower, () -> subsystems.forEach(SubsystemBase::onNewPinpointData));
 
         if(!autoInitialied)
             initializedPoses();
 
-        File logsFolder = new File(AppUtil.FIRST_FOLDER, "logs");
-
-        if (!logsFolder.exists()) {
-            logsFolder.mkdirs();
-        }
-
-        long timestamp = System.currentTimeMillis();
-
-        file = new File(
-                logsFolder,
-                "profiler-" + timestamp + ".csv"
-        );
-
         hubs = hwMap.getAll(LynxModule.class);
+
 
         // Enable MANUAL bulk caching mode for ALL hubs
         for (LynxModule hub : hubs) {
@@ -186,7 +183,7 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
         storage = new Storage();
 
-        sotm = new ShootingWhileMoving();
+        sotm = new ShootingWhileMoving(hwMap);
 
         drivetrain = new Drivetrain();
 
@@ -196,7 +193,7 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
         );
 
         voltageSensor = hwMap.voltageSensor;
-
+        subsystems = List.of(drivetrain,  sotm, turret);
         Drawing.init();
     }
 
@@ -261,11 +258,10 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
      */
     public Pose getPose() {
 
-        if (sotm == null) {
+        //if (sotm == null) {
             return getRawPose();
-        }
+        //}
 
-        return sotm.getExpectedPose(getRawPose());
     }
 
     private double getDistance(Pose pose, Pose secondPose) {
@@ -281,102 +277,33 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
     // ---------------- HIVE ----------------
 
-    public void cycleHive() {
-        hiveIndex = (hiveIndex == 0) ? 1 : 0;
-    }
-
     public Pose getHive() {
 
         Pose p = hive[hiveIndex];
 
-        Pose a = new Pose(
+        return new Pose(
                 p.x(),
-                p.y() + (hiveIndex == 1 ? -hiveOffset : hiveOffset)
+                p.y()
         );
-
-        return a;
     }
 
     public void setHive() {
-
-        if (Objects.equals(Constants.ALLIANCE_COLOR, "RED")) {
-
-            hive = Constants.redHive;
-            hiveIndex = 0;
-
-        } else {
-
-            hive = Constants.blueHive;
-            hiveIndex = 1;
-        }
+        hive = Constants.redHive;
+        hiveIndex = 0;
     }
 
     public void initializedPoses() {
 
         setHive();
 
-        follower.setPose(
-                Objects.equals(Constants.ALLIANCE_COLOR, "RED")
-                        ? Constants.redStartingPose
-                        : Constants.blueStartingPose
-        );
+        follower.setPose(Constants.redStartingPose);
     }
 
-    // ---------------- SOTM CONTROL ----------------
 
-    public void enableShootingWhileMoving() {
-
-        shootingWhileMovingEnabled = true;
-
-        turret.disableAutoAlign();
-    }
-
-    public void disableShootingWhileMoving() {
-
-        shootingWhileMovingEnabled = false;
-
-        turret.clearShotOnMoveTarget();
-
-        launcher.clearShotOnMoveTarget();
-
-        turret.alignToHive();
-    }
-
-    public void toggleShootingWhileMoving() {
-
-        if (shootingWhileMovingEnabled) {
-            disableShootingWhileMoving();
-        } else {
-            enableShootingWhileMoving();
-        }
-    }
 
     /**
      * Calculates and applies the current SOTM shot solution.
      */
-    private void updateShootingWhileMoving() {
-
-        if (!shootingWhileMovingEnabled) {
-            return;
-        }
-
-        // Always calculate from the raw pose.
-        ShootingWhileMoving.ShotSolution solution =
-                sotm.calculate(getRawPose());
-
-        // Turret target and angular velocity
-        turret.setShotOnMoveTarget(
-                solution.turretAngle,
-                solution.turretAngularVelocity
-        );
-
-        // Flywheel speed and hood position
-        launcher.setShotOnMoveTarget(
-                solution.wheelSpeed,
-                solution.wheelAcceleration,
-                solution.hoodAngle
-        );
-    }
 
     // ---------------- MAIN LOOP ----------------
 
@@ -387,16 +314,8 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
             hub.clearBulkCache();
         }
 
-        // Update PedroPathing first
-        follower.update();
-
         hiveIndex = (getPose().y() > 70.75) ? 1 : 0;
 
-        // Update velocity and acceleration estimates once per loop
-        sotm.updateMotionEstimate();
-
-        // Calculate and apply SOTM targets
-        updateShootingWhileMoving();
 
         // Run subsystem periodic methods
         CommandScheduler.getInstance().run();
@@ -405,4 +324,5 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
         Drawing.drawRobot(follower.pose());
         Drawing.update();
     }
+
 }

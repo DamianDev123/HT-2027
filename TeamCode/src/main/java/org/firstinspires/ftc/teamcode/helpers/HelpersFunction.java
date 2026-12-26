@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.helpers;
 
+import com.pedropathing.ivy.pedro.PedroCommands;
 import com.pedropathing.math.Pose;
 import java.util.Arrays;
 import java.util.List;
@@ -31,5 +32,37 @@ public class HelpersFunction {
 
         assert closestPoint != null;
         return closestPoint;
+    }
+    public static class ShotParameters {
+        public double hoodAngle; // radians
+        public double turretAngle; // radians (robot frame)
+        public double flywheelTicks; // motor ticks/s
+
+        public ShotParameters(double hoodAngle, double turretAngle, double flywheelTicks) {
+            this.hoodAngle = hoodAngle;
+            this.turretAngle = turretAngle;
+            this.flywheelTicks = flywheelTicks;
+        }
+
+        public ShotParameters() {
+            this(0, 0, 0);
+        }
+
+        public void set(double hoodAngle, double turretAngle, double flywheelTicks) {
+            this.hoodAngle = hoodAngle;
+            this.turretAngle = turretAngle;
+            this.flywheelTicks = flywheelTicks;
+        }
+    }
+    public static double wrapAngleRadians(double angle) {
+        while (angle <= -Math.PI) angle += 2 * Math.PI;
+        while (angle > Math.PI) angle -= 2 * Math.PI;
+        return angle;
+    }
+
+    public static double wrapAngleDegrees(double angle) {
+        while (angle <= -180) angle += 360;
+        while (angle > 180) angle -= 360;
+        return angle;
     }
 }

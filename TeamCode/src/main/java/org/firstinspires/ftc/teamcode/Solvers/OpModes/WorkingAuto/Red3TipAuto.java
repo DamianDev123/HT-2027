@@ -2,18 +2,19 @@
 package org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto;
 
 import com.pedropathing.follower.Follower;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
-import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.command.CommandOpMode;
+import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.seattlesolvers.solverslib.command.WaitUntilCommand;
-import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 import org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto.Paths.Red3TipPaths;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
+import org.firstinspires.ftc.teamcode.helpers.FollowPathCommand;
 
 @Autonomous(name = "Red 3 Tip Auto", group = "Red")
 public class Red3TipAuto extends CommandOpMode {
@@ -21,7 +22,6 @@ public class Red3TipAuto extends CommandOpMode {
     private final Robot robot = Robot.getInstance();
 
     private Follower follower;
-    private Storage storage;
     private final Red3TipPaths paths = new Red3TipPaths();
 
     @Override
@@ -29,17 +29,18 @@ public class Red3TipAuto extends CommandOpMode {
         robot.init(hardwareMap, telemetry);
 
         follower = robot.follower;
-        storage = new Storage();
-
-        // Set starting position
+        Storage storage = robot.storage;
         follower.setPose(paths.getStartPose());
         Robot.autoInitialied = true;
+        robot.storage.FlapUp().initialize();
+        robot.turret.InitTurret().initialize();
+
+        hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint").recalibrateIMU();
         schedule(new SequentialCommandGroup(
 
                 // Wait for launcher
                 new WaitUntilCommand(robot.launcher.isAtSpeed),
                 new WaitCommand(100),
-                storage.FlapUp(),
 
                 // Shoot preload
                 storage.shootCommand(),
@@ -103,7 +104,8 @@ public class Red3TipAuto extends CommandOpMode {
                 new WaitCommand(500),
 
                 // Shoot third pickup
-                storage.shootCommand()
+                storage.shootCommand(),
+                new InstantCommand(this::requestOpModeStop)
 
         ));
     }
@@ -111,8 +113,6 @@ public class Red3TipAuto extends CommandOpMode {
     @Override
     public void run() {
         super.run();
-        CommandScheduler.getInstance().run();
-
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading",

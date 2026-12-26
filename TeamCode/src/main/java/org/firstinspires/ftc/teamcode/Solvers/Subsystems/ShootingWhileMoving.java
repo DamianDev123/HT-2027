@@ -1,509 +1,275 @@
-
 package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
+import static org.firstinspires.ftc.teamcode.helpers.HelpersFunction.wrapAngleRadians;
+
 import com.bylazar.configurables.annotations.Configurable;
+import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
-import com.seattlesolvers.solverslib.command.SubsystemBase;
+import com.pedropathing.math.Vector2D;
+import com.pedropathing.utils.Pair;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
+import org.firstinspires.ftc.teamcode.helpers.AnisotropicLambertApproximator;
+import org.firstinspires.ftc.teamcode.helpers.HelpersFunction.ShotParameters;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import java.util.ArrayDeque;
 
 @Configurable
 public class ShootingWhileMoving extends SubsystemBase {
 
-    private final Robot robot = Robot.getInstance();
+    private static final Robot robot = Robot.getInstance();
+    private static final ShotParameters latestShot = new ShotParameters();
 
-    // ==========================================
-    // CONFIGURATION
-    // ==========================================
+    // ===== Panels settings =====
+    public static Mode mode = new Mode();
+    public static Timing timing = new Timing();
+    public static Weights weights = new Weights();
+    public static Gains gains = new Gains();
+    public static Filters filters = new Filters();
 
-    public static double velocityFilterAlpha = 0.35;
-    public static double accelerationFilterAlpha = 0.20;
-
-    // Deadbands
-    public static double VELOCITY_DEADBAND = 0.5;
-    public static double ANGULAR_VELOCITY_DEADBAND = 200000.0;
-    public static double ACCELERATION_DEADBAND = 20.0;
-
-    // Sampling interval
-    public static double SAMPLING_DT = 0.02;
-
-    // Additional turret offset, in radians
-    public static double turretOffset = 0.0;
-
-    // ==========================================
-    // MOTION ESTIMATION
-    // ==========================================
-
-    private double filteredVx = 0;
-    private double filteredVy = 0;
-    private double filteredOmega = 0;
-
-    private double filteredAx = 0;
-    private double filteredAy = 0;
-
-    private double previousVx = 0;
-    private double previousVy = 0;
-
-    private long previousTime = 0;
-
-    public static double flytimeOffset = 0.0;
-    public static double flytimeScalar = 2;
-
-    private boolean motionInitialized = false;
-
-    // ==========================================
-    // SHOT SOLUTION
-    // ==========================================
-
-    public static class ShotSolution {
-
-        public final double distance;
-        public final double tof;
-
-        public final double turretAngle;
-        public final double turretAngularVelocity;
-
-        public final double distanceRate;
-
-        public final double wheelSpeed;
-        public final double wheelAcceleration;
-
-        public final double robotVelocityX;
-        public final double robotVelocityY;
-
-        public final double robotAccelerationX;
-        public final double robotAccelerationY;
-
-        public final double predictedHeading;
-
-        public final double hoodAngle;
-        public ShotSolution(
-                double distance,
-                double tof,
-                double turretAngle,
-                double turretAngularVelocity,
-                double distanceRate,
-                double wheelSpeed,
-                double wheelAcceleration,
-                double hoodAngle,
-                double robotVelocityX,
-                double robotVelocityY,
-                double robotAccelerationX,
-                double robotAccelerationY,
-                double predictedHeading
-        ) {
-
-            this.distance = distance;
-            this.tof = tof;
-
-            this.turretAngle = turretAngle;
-            this.turretAngularVelocity = turretAngularVelocity;
-
-            this.distanceRate = distanceRate;
-
-            this.wheelSpeed = wheelSpeed;
-            this.wheelAcceleration = wheelAcceleration;
-
-            this.robotVelocityX = robotVelocityX;
-            this.robotVelocityY = robotVelocityY;
-
-            this.robotAccelerationX = robotAccelerationX;
-            this.robotAccelerationY = robotAccelerationY;
-
-            this.predictedHeading = predictedHeading;
-            this.hoodAngle = hoodAngle;
-        }
+    public static class Mode {
+        public boolean brakeBeforeShot = true; // true = robot stops before firing
     }
 
-    // ==========================================
-    // HELPERS
-    // ==========================================
-
-    private double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(value, max));
+    public static class Timing {        // all in seconds
+        public double shotLatency = 0.05; // fire command to ball exit
+        public double powerDelay = 0.0;   // motor command to robot response
+        public double turretLead = 0.07;  // turret lag while rotating
+        public double brakeTime = 0.5;    // used by brakeBeforeShot
+        public double tauForward = 0.4;   // forward acceleration time constant
+        public double tauStrafe = 0.4;    // strafe acceleration time constant
     }
 
-    private double lerp(double current, double target, double alpha) {
-        return current + alpha * (target - current);
+    public static class Weights {       // 0 = off, 1 = full
+        public double velocity = 1.0;
+        public double measuredAccel = 0.0;
+        public double motorPower = 1.0;
+        public double brake = 1.0;
     }
 
-    public double getFlyTime(double distance) {
-
-        return robot.launcher.calculateFlightTime(distance)
-                + flytimeOffset;
+    public static class Gains {         // used when not braking before the shot
+        public double radialIn = 4.5;   // driving toward goal
+        public double radialOut = 4.8;  // driving away
+        public double tangential = 5.5; // strafing around goal
+        public double autoRadial = 5;
+        public double autoTangential = 8;
     }
 
-    private double getWheelSpeed(double distance) {
-
-        return robot.launcher.getFlywheelSpeed(distance);
-    }
-    private double getHoodAngle(double distance) {
-
-        return robot.launcher.getHoodPos(distance);
-    }
-
-    private double sampleRate(
-            double distance,
-            double distanceRate
-    ) {
-
-        double currentSpeed = getWheelSpeed(distance);
-
-        double futureSpeed = getWheelSpeed(
-                distance + distanceRate * SAMPLING_DT
-        );
-
-        return (futureSpeed - currentSpeed) / SAMPLING_DT;
+    public static class Filters {
+        public double minSpeed = 4;         // in/s
+        public double accelSmoothing = 0.3; // 0..1
+        public double maxAccel = 300;       // in/s^2
+        public double idlePower = 0.02;
+        public int iterations = 5;          // flight time solver
     }
 
-    // ==========================================
-    // MOTION UPDATE
-    // ==========================================
+    private final DcMotor fl, fr, bl, br;
 
-    /**
-     * Call once per robot loop, after follower.update().
-     */
-    public void updateMotionEstimate() {
+    // {time, forward, left, idle}
+    private final ArrayDeque<double[]> powerHistory = new ArrayDeque<>();
+    private Vector2D lastVel;
+    private double lastTime, measuredX, measuredY;
 
-        if (robot.follower == null) {
-            return;
+    public ShootingWhileMoving(HardwareMap h) {
+        fl = h.get(DcMotor.class, "fl");
+        fr = h.get(DcMotor.class, "fr");
+        bl = h.get(DcMotor.class, "bl");
+        br = h.get(DcMotor.class, "br");
+    }
+
+    /** Shooter offset from robot center (inches) */
+    public static final double SHOOTER_OFFSET_X = 0.566141732283465;
+    public static final double SHOOTER_OFFSET_Y = 0.0;
+
+    public static void calculate(Pose robotPose, Vector2D robotVel, Vector2D accel,
+                                 double angularVel, Pose goalPose, ShotParameters output) {
+        double heading = robotPose.heading();
+        double releaseHeading = heading + angularVel * timing.turretLead;
+        Vector2D newOffset = Vector2D.cartesian(SHOOTER_OFFSET_X, SHOOTER_OFFSET_Y)
+                .rotate(releaseHeading);
+
+        double x = robotPose.x(), y = robotPose.y();
+        double velX = robotVel.x(), velY = robotVel.y();
+        double aX = accel.x(), aY = accel.y();
+
+        // Fade motion in between half and full filters.minSpeed, so the aim doesn't jump
+        double fade = Math.max(0, Math.min(1, 2 * robotVel.magnitude() / filters.minSpeed - 1));
+        velX *= fade * weights.velocity;
+        velY *= fade * weights.velocity;
+
+        if (mode.brakeBeforeShot) {
+            Pair<Vector2D, Vector2D> brake = AnisotropicLambertApproximator.project(
+                    Vector2D.cartesian(velX, velY).rotate(-heading), timing.brakeTime);
+            Vector2D disp = brake.first().rotate(heading);
+            Vector2D endVel = brake.second().rotate(heading);
+            // weights.brake blends between "keeps cruising" (0) and "brakes as modelled" (1)
+            x += velX * timing.brakeTime + weights.brake * (disp.x() - velX * timing.brakeTime);
+            y += velY * timing.brakeTime + weights.brake * (disp.y() - velY * timing.brakeTime);
+            velX += weights.brake * (endVel.x() - velX);
+            velY += weights.brake * (endVel.y() - velY);
+            aX = 0;
+            aY = 0;
         }
 
-        double measuredVx = robot.follower.velocity().vx;
-        double measuredVy = robot.follower.velocity().vy;
-        double measuredOmega = robot.follower.velocity().omega;
+        // Predict motion until the ball leaves
+        double nextX = velX + aX * timing.shotLatency;
+        double nextY = velY + aY * timing.shotLatency;
+        x += 0.5 * (velX + nextX) * timing.shotLatency + newOffset.x();
+        y += 0.5 * (velY + nextY) * timing.shotLatency + newOffset.y();
 
-        long now = System.nanoTime();
+        // The off-center launcher also moves when the robot spins
+        velX = nextX - angularVel * newOffset.y();
+        velY = nextY + angularVel * newOffset.x();
 
-        // Initialize motion estimation
-        if (!motionInitialized) {
+        // Split the velocity into toward-goal and sideways parts
+        double angleToGoal = Math.atan2(goalPose.y() - y, goalPose.x() - x);
+        double cos = Math.cos(angleToGoal), sin = Math.sin(angleToGoal);
+        double vRad = velX * cos + velY * sin;
+        double vTan = velY * cos - velX * sin;
 
-            filteredVx = measuredVx;
-            filteredVy = measuredVy;
-            filteredOmega = measuredOmega;
-
-            previousVx = measuredVx;
-            previousVy = measuredVy;
-
-            previousTime = now;
-
-            motionInitialized = true;
-
-            return;
-        }
-
-        double dt = (now - previousTime) / 1e9;
-
-        // Reject invalid time intervals
-        if (dt <= 0 || dt > 0.2) {
-
-            previousTime = now;
-
-            previousVx = filteredVx;
-            previousVy = filteredVy;
-
-            return;
-        }
-
-        // ======================================
-        // FILTER VELOCITY
-        // ======================================
-
-        filteredVx = lerp(
-                filteredVx,
-                measuredVx,
-                velocityFilterAlpha
-        );
-
-        filteredVy = lerp(
-                filteredVy,
-                measuredVy,
-                velocityFilterAlpha
-        );
-
-        filteredOmega = lerp(
-                filteredOmega,
-                measuredOmega,
-                velocityFilterAlpha
-        );
-
-        // ======================================
-        // STATIONARY DETECTION
-        // ======================================
-
-        double speed = Math.hypot(
-                filteredVx,
-                filteredVy
-        );
-
-        if (speed < VELOCITY_DEADBAND) {
-
-            filteredVx = 0;
-            filteredVy = 0;
-
-            filteredAx = 0;
-            filteredAy = 0;
-
-            previousVx = 0;
-            previousVy = 0;
-
-            if (Math.abs(filteredOmega) <
-                    ANGULAR_VELOCITY_DEADBAND) {
-
-                filteredOmega = 0;
+        // Braking mode uses plain physics (gain 1), as TurretMath did
+        double radGain = 1, tanGain = 1;
+        if (!mode.brakeBeforeShot) {
+            if (Robot.autoInitialied) {
+                radGain = gains.autoRadial;
+                tanGain = gains.autoTangential;
+            } else {
+                radGain = vRad >= 0 ? gains.radialIn : gains.radialOut;
+                tanGain = gains.tangential;
             }
-
-            previousTime = now;
-
-            return;
         }
 
-        // ======================================
-        // CALCULATE ACCELERATION
-        // ======================================
+        // Ball drift per second of flight, back in field coordinates
+        double driftX = vRad * radGain * cos - vTan * tanGain * sin;
+        double driftY = vRad * radGain * sin + vTan * tanGain * cos;
 
-        double measuredAx = 0;
-        double measuredAy = 0;
+        // Solve for the flight time that matches the compensated distance
+        double dx = goalPose.x() - x;
+        double dy = goalPose.y() - y;
+        double dist = Math.hypot(dx, dy);
 
-        robot.telemetry.addData("ME", measuredAy);
-        robot.telemetry.addData("MX", measuredAx);
-
-        // ======================================
-        // FILTER ACCELERATION
-        // ======================================
-
-        filteredAx = lerp(
-                filteredAx,
-                measuredAx,
-                accelerationFilterAlpha
-        );
-
-        filteredAy = lerp(
-                filteredAy,
-                measuredAy,
-                accelerationFilterAlpha
-        );
-
-        // ======================================
-        // ACCELERATION DEADBAND
-        // ======================================
-
-        if (Math.abs(filteredAx) < ACCELERATION_DEADBAND) {
-            filteredAx = 0;
+        for (int i = 0; i < filters.iterations; i++) {
+            double tof = robot.launcher.calculateFlightTime(dist);
+            dx = goalPose.x() - (x + driftX * tof);
+            dy = goalPose.y() - (y + driftY * tof);
+            dist = Math.hypot(dx, dy);
         }
 
-        if (Math.abs(filteredAy) < ACCELERATION_DEADBAND) {
-            filteredAy = 0;
-        }
+        double flywheelTicks = robot.launcher.getFlywheelSpeed(dist);
+        double hoodAngle = robot.launcher.getHoodPos(dist);
 
-        // ======================================
-        // ANGULAR VELOCITY DEADBAND
-        // ======================================
+        double turretAngle = wrapAngleRadians(
+                Math.atan2(dy, dx) - releaseHeading);
 
-        if (Math.abs(filteredOmega) <
-                ANGULAR_VELOCITY_DEADBAND) {
-
-            filteredOmega = 0;
-        }
-
-        // ======================================
-        // SAVE PREVIOUS VALUES
-        // ======================================
-
-        previousVx = filteredVx;
-        previousVy = filteredVy;
-
-        previousTime = now;
+        output.set(hoodAngle, turretAngle, flywheelTicks);
     }
 
-    // ==========================================
-    // PREDICTED POSE
-    // ==========================================
+    private Vector2D measureAccel(Vector2D vel, double now) {
+        double dt = now - lastTime;
+        if (lastVel != null && dt > 0.001 && dt < 0.2) {
+            measuredX += filters.accelSmoothing * ((vel.x() - lastVel.x()) / dt - measuredX);
+            measuredY += filters.accelSmoothing * ((vel.y() - lastVel.y()) / dt - measuredY);
+        } else {
+            measuredX = 0;
+            measuredY = 0;
+        }
+        lastVel = vel;
+        lastTime = now;
+        return Vector2D.cartesian(measuredX, measuredY);
+    }
 
-    public Pose getExpectedPose(Pose currentPose) {
+    // Returns the motor command that was set timing.powerDelay seconds ago
+    private double[] delayedPower(double now) {
+        double pFL = fl.getPower(), pFR = fr.getPower();
+        double pBL = bl.getPower(), pBR = br.getPower();
+        boolean idle = Math.max(Math.max(Math.abs(pFL), Math.abs(pFR)),
+                Math.max(Math.abs(pBL), Math.abs(pBR))) < filters.idlePower;
 
-        if (!motionInitialized) {
-            return currentPose;
+        powerHistory.addLast(new double[]{
+                now,
+                (pFL + pFR + pBL + pBR) / 4,
+                (-pFL + pFR + pBL - pBR) / 4,
+                idle ? 1 : 0
+        });
+
+        // Drop samples once a newer one is also old enough
+        while (powerHistory.size() > 1) {
+            double[] oldest = powerHistory.pollFirst();
+            if (powerHistory.peekFirst()[0] > now - timing.powerDelay) {
+                powerHistory.addFirst(oldest);
+                break;
+            }
+        }
+        return powerHistory.peekFirst();
+    }
+
+    private Vector2D estimateAccel(Vector2D vel, double heading) {
+        double now = System.nanoTime() / 1e9;
+        Vector2D measured = measureAccel(vel, now);
+        double[] power = delayedPower(now);
+        boolean idle = power[3] == 1;
+
+        if (idle && vel.magnitude() < filters.minSpeed) {
+            return Vector2D.cartesian(0, 0); // parked: ignore localizer noise
         }
 
-        double distance = Math.hypot(
-                robot.getHive().x() - currentPose.x(),
-                robot.getHive().y() - currentPose.y()
-        );
+        Vector2D body = vel.rotate(-heading);
+        double modelX, modelY, weight;
 
-        double tof = getFlyTime(distance);
-
-        double futureX =
-                currentPose.x()
-                        + filteredVx * tof
-                        + 0.5 * filteredAx * tof * tof;
-
-        double futureY =
-                currentPose.y()
-                        + filteredVy * tof
-                        + 0.5 * filteredAy * tof * tof;
-
-        double futureHeading =
-                currentPose.heading() + filteredOmega * tof;
-
-        return new Pose(
-                futureX,
-                futureY,
-                futureHeading
-        );
-    }
-
-    // ==========================================
-    // SHOT CALCULATION
-    // ==========================================
-
-    public ShotSolution calculate(Pose turretPose) {
-
-        Pose goal = robot.getHive();
-
-        // ======================================
-        // CURRENT FILTERED ROBOT MOTION
-        // ======================================
-
-        double vx = filteredVx;
-        double vy = filteredVy;
-        double omega = filteredOmega;
-
-        double ax = filteredAx;
-        double ay = filteredAy;
-
-        // ======================================
-        // TIME OF FLIGHT
-        // ======================================
-
-        double initialDistance = Math.hypot(
-                goal.x() - turretPose.x(),
-                goal.y() - turretPose.y()
-        );
-
-        double tof = getFlyTime(initialDistance);
-
-        // ======================================
-        // PREDICT FUTURE POSITION
-        // ======================================
-
-        double futureX =
-                turretPose.x()
-                        + vx * tof
-                        + 0.5 * ax * tof * tof;
-
-        double futureY =
-                turretPose.y()
-                        + vy * tof
-                        + 0.5 * ay * tof * tof;
-
-        double futureHeading =
-                turretPose.heading() + omega * tof;
-
-        double dx = goal.x() - futureX;
-        double dy = goal.y() - futureY;
-
-        double r2 = dx * dx + dy * dy;
-
-        double distance = Math.sqrt(r2);
-
-        if (distance < 1e-6) {
-            distance = 1e-6;
+        if (idle) {
+            // Motors off: average braking acceleration over the latency window
+            double dt = Math.max(timing.shotLatency, 0.01);
+            Vector2D next = AnisotropicLambertApproximator.project(body, dt).second();
+            modelX = (next.x() - body.x()) / dt;
+            modelY = (next.y() - body.y()) / dt;
+            weight = weights.brake;
+        } else {
+            modelX = (power[1] * Constants.foresightConfig.maxAchievableForwardVelocity.get()
+                    - body.x()) / timing.tauForward;
+            modelY = (power[2] * Constants.foresightConfig.maxAchievableStrafeVelocity.get()
+                    - body.y()) / timing.tauStrafe;
+            weight = weights.motorPower;
         }
 
-        // ======================================
-        // TURRET ANGLE
-        // ======================================
+        Vector2D model = Vector2D.cartesian(modelX, modelY).rotate(heading);
+        double ax = weight * model.x() + weights.measuredAccel * measured.x();
+        double ay = weight * model.y() + weights.measuredAccel * measured.y();
 
-        double fieldAngle = Math.atan2(dy, dx);
-
-        // Position-dependent hive offset
-        double hiveOffset = Math.toRadians(
-                Turret.getHiveOffset(futureX, futureY)
-        );
-
-        double wantedTurretAngle =
-                -(fieldAngle - futureHeading + hiveOffset)
-                        + turretOffset;
-
-        // ======================================
-        // TURRET ANGULAR VELOCITY
-        // ======================================
-
-        double lineOfSightRate =
-                (dy * vx - dx * vy) / r2;
-
-        double wantedTurretVelocity =
-                omega - lineOfSightRate;
-
-        // ======================================
-        // DISTANCE RATE
-        // ======================================
-
-        double distanceRate =
-                (dx * vx + dy * vy) / distance;
-
-        // ======================================
-        // FLYWHEEL
-        // ======================================
-
-        double wantedWheelSpeed = getWheelSpeed(distance);
-        double wantedHoodAngle = getWheelSpeed(distance);
-
-
-        double wantedWheelAcceleration = sampleRate(
-                distance,
-                distanceRate
-        );
-
-        // ======================================
-        // BUILD SHOT SOLUTION
-        // ======================================
-
-        ShotSolution solution = new ShotSolution(
-                distance,
-                tof,
-                Math.toDegrees(wantedTurretAngle),
-                wantedTurretVelocity,
-                distanceRate,
-                wantedWheelSpeed,
-                wantedWheelAcceleration,
-                wantedHoodAngle,
-                vx,
-                vy,
-                ax,
-                ay,
-                futureHeading
-        );
-
-        // ======================================
-        // LAUNCHER + HOOD INTEGRATION
-        // ======================================
-
-        robot.launcher.setShotOnMoveTarget(
-                solution.wheelSpeed,
-                solution.wheelAcceleration,
-                solution.distance
-        );
-
-        return solution;
+        double scale = Math.min(1, filters.maxAccel / Math.max(1e-9, Math.hypot(ax, ay)));
+        return Vector2D.cartesian(ax * scale, ay * scale);
     }
 
-    // ==========================================
-    // CLEAR SHOOTING WHILE MOVING
-    // ==========================================
+    @Override
+    public void periodic() {
+        Follower follower = robot.follower;
+        Vector2D vel = follower.velocity().toVector2D();
 
-    public void stopShootingWhileMoving() {
+        Vector2D accel = estimateAccel(vel, follower.pose().heading());
 
-        robot.launcher.clearShotOnMoveTarget();
+        calculate(
+                follower.pose(),
+                vel,
+                accel,
+                follower.velocity().omega,
+                robot.getHive(),
+                latestShot
+        );
     }
 
-    // ==========================================
-    // TELEMETRY
-    // ==========================================
+    public static double getHoodAngle() {
+        return latestShot.hoodAngle;
+    }
 
-    public void addTelemetry() {
+    public static double getTurretAngle() {
+        return latestShot.turretAngle;
+    }
 
-
+    public static double getFlywheelTicks() {
+        return latestShot.flywheelTicks;
     }
 }

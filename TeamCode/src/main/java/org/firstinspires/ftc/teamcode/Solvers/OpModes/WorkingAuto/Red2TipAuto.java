@@ -1,41 +1,45 @@
+
 package org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto;
 
 import com.pedropathing.follower.Follower;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
-import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.command.CommandOpMode;
+import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.seattlesolvers.solverslib.command.WaitUntilCommand;
-import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
-import org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto.Paths.Red4TipPaths;
+import org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto.Paths.Red2TipPaths;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
+import org.firstinspires.ftc.teamcode.helpers.FollowPathCommand;
 
-@Autonomous(name = "Red 4 Tip Auto", group = "Red")
-public class Red4TipAuto extends CommandOpMode {
+@Autonomous(name = "Red 2 Tip Auto", group = "Red")
+public class Red2TipAuto extends CommandOpMode {
 
     private final Robot robot = Robot.getInstance();
 
     private Follower follower;
-    private Storage storage;
-    private final Red4TipPaths paths = new Red4TipPaths();
+    private final Red2TipPaths paths = new Red2TipPaths();
 
     @Override
     public void initialize() {
         robot.init(hardwareMap, telemetry);
 
-        follower = robot.follower;
-        storage = new Storage();
+        hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint").resetPosAndIMU();
 
-        // Set starting position
+        follower = robot.follower;
+        Storage storage = robot.storage;
         follower.setPose(paths.getStartPose());
+        Robot.autoInitialied = true;
+        robot.storage.FlapUp().initialize();
+        robot.turret.InitTurret().initialize();
 
         schedule(new SequentialCommandGroup(
 
-                // Wait before starting
+                // Wait for launcher
                 new WaitUntilCommand(robot.launcher.isAtSpeed),
                 new WaitCommand(100),
 
@@ -44,49 +48,54 @@ public class Red4TipAuto extends CommandOpMode {
 
                 // First pickup
                 storage.Intake(),
-                new WaitCommand(1000),
-                new FollowPathCommand(follower, paths.toIntakePoint1()),
+                new WaitCommand(500),
+                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(3000),
+                new FollowPathCommand(follower, paths.toIntakeRetry()),
+                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(500),
                 new WaitCommand(500),
                 storage.Stop(),
 
                 // First shooting position
-                new FollowPathCommand(follower, paths.toShootingPoint1()),
-                new WaitCommand(2500),
+
+                new WaitCommand(50),
+                new FollowPathCommand(follower, paths.toShoot1()),
+
+                new WaitCommand(500),
 
                 // Shoot first pickup
                 storage.shootCommand(),
 
                 // Second pickup
+                storage.FlapDown(),
                 storage.Intake(),
-                new WaitCommand(1000),
-                new FollowPathCommand(follower, paths.toIntakePoint2()),
                 new WaitCommand(500),
-                storage.actuateFlap,
-                // Second shooting position
-                new FollowPathCommand(follower, paths.toShootPoint2()),
+                new FollowPathCommand(follower, paths.toIntake2()).withTimeout(2000),
+                new WaitCommand(50),
                 storage.Stop(),
-                new WaitCommand(2500),
+                storage.shootCommand(),
+                storage.FlapUp(),
+
+                // Third pickup
+                storage.Intake(),
+                storage.FlapDown(),
+                new FollowPathCommand(follower, paths.toIntake3()).withTimeout(3700),
+                new WaitCommand(2000),
+                storage.Stop(),
+                storage.FlapUp(),
+
+                new WaitCommand(50),
+                // Second shooting position
+                new FollowPathCommand(follower, paths.toShoot2()),
+                new WaitCommand(500),
 
                 // Shoot second pickup
                 storage.shootCommand(),
 
-                // Third pickup
+                // Fourth pickup
                 storage.Intake(),
-                new WaitCommand(1000),
-                new FollowPathCommand(follower, paths.toIntakePoint3()),
                 new WaitCommand(500),
-
-                // Third shooting position
-                new FollowPathCommand(follower, paths.toShootPoint3()),
-                storage.Stop(),
-                new WaitCommand(2500),
-                storage.actuateFlap,
-
-                // Shoot third pickup
-                storage.shootCommand(),
-
-                // Park
-                new FollowPathCommand(follower, paths.toPark())
+                new FollowPathCommand(follower, paths.toPark()),
+                new InstantCommand(this::requestOpModeStop)
 
         ));
     }
@@ -94,8 +103,6 @@ public class Red4TipAuto extends CommandOpMode {
     @Override
     public void run() {
         super.run();
-        CommandScheduler.getInstance().run();
-
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading",
