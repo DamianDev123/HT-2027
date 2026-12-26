@@ -16,6 +16,8 @@ import org.firstinspires.ftc.teamcode.Solvers.Opmodes.WorkingAuto.Paths.Red2TipP
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Storage;
 import org.firstinspires.ftc.teamcode.helpers.FollowPathCommand;
 
+import dev.anygeneric.blazeftc.BlazeDummyPlug;
+
 @Autonomous(name = "Red 2 Tip Auto", group = "Red")
 public class Red2TipAuto extends CommandOpMode {
 
@@ -118,5 +120,6 @@ public class Red2TipAuto extends CommandOpMode {
     public void end() {
         robot.intakeMotor.set(0);
         robot.transferMotor.set(0);
+        BlazeDummyPlug.closeBlazeFTC();
     }
 }

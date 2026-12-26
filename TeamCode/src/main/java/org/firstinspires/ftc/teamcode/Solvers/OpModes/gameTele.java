@@ -12,6 +12,8 @@ import org.firstinspires.ftc.teamcode.Globals.Robot;
 
 import java.util.function.BooleanSupplier;
 
+import dev.anygeneric.blazeftc.BlazeDummyPlug;
+
 @TeleOp
 public class gameTele extends OpMode {
     Follower follower;
@@ -67,5 +69,6 @@ public class gameTele extends OpMode {
     @Override
     public void stop() {
         Robot.autoInitialied = false;
+        BlazeDummyPlug.closeBlazeFTC();
     }
 }
