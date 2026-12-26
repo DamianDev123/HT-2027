@@ -1,67 +1,20 @@
 
 package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
-import com.bylazar.configurables.annotations.Configurable;
+import static org.firstinspires.ftc.teamcode.Solvers.Constants.LauncherConstants.*;
+
 import com.bylazar.telemetry.PanelsTelemetry;
 import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 import com.seattlesolvers.solverslib.util.InterpLUT;
 
-import org.firstinspires.ftc.teamcode.Globals.Constants;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
 import java.util.function.BooleanSupplier;
 
-@Configurable
 public class Launcher extends SubsystemBase {
 
     private final Robot robot = Robot.getInstance();
 
-    // ==========================================
-    // BANG-BANG SETTINGS
-    // ==========================================
-
-    public static double velocityTolerance = 10;
-    public static double maxPower = 1.0;
-
-    public static double hoodPos = 0.8;
-    public static double kV = 0.00034;
-
-    // ==========================================
-    // LAUNCHER SETTINGS
-    // ==========================================
-
-    public static double speed = 1500;
-    public static double goalDistance = 0;
-    public static double manualSpeed = 1500;
-
-    public static boolean manual = false;
-    public static boolean enabled = true;
-
-    // ==========================================
-    // HOOD CALIBRATION
-    // ==========================================
-
-    // Near calibration point
-
-
-    public static double hoodMinPosition = 0.0;
-    public static double hoodMaxPosition = 1.0;
-
-    // ==========================================
-    // FLIGHT TIME SETTINGS
-    // ==========================================
-
-    public static double shooterHeight = 6.0;
-    public static double hiveHeightT = 74.0;
-    public static double shootingAngle = 75.0;
-    public static double gravity = 386.09;
-
-    public static double offsetR = 0;
-    public static double hoodOffset = 0.0;
-
-    // ==========================================
-    // FLYWHEEL CALIBRATION
-    // ==========================================
 
     InterpLUT hoodAngleLUT = new InterpLUT();
 
@@ -99,8 +52,8 @@ public class Launcher extends SubsystemBase {
     // CONTROLLER STATE
     // ==========================================
 
-    private double targetSpeed = 0;
-    private double motorOutput = 0;
+    private volatile double targetSpeed = 0;
+    private volatile double motorOutput = 0;
 
     public final BooleanSupplier isAtSpeed = () ->
             enabled &&
@@ -133,7 +86,7 @@ public class Launcher extends SubsystemBase {
 
         return Math.min(
                 flywheelSpeed,
-                Constants.LAUNCHER_MAX_VELOCITY
+                LAUNCHER_MAX_VELOCITY
         );
     }
 
@@ -176,10 +129,10 @@ public class Launcher extends SubsystemBase {
 
     public void setGoal(double targetSpeed) {
         this.targetSpeed = Math.max(
-                Constants.LAUNCHER_MIN_VELOCITY,
+                LAUNCHER_MIN_VELOCITY,
                 Math.min(
                         Math.abs(targetSpeed),
-                        Constants.LAUNCHER_MAX_VELOCITY
+                        LAUNCHER_MAX_VELOCITY
                 )
         );
     }
@@ -188,24 +141,7 @@ public class Launcher extends SubsystemBase {
     // SHOT ON MOVE
     // ==========================================
 
-
-
-
-    /** Applies the cached flywheel target to the motor. */
-    public void update() {
-        double target = targetSpeed;
-        double velocity = -robot.launchEncoder.getCorrectedVelocity();
-
-        if (!enabled || target <= 0) {
-            motorOutput = 0;
-        } else if (velocity < target) {
-            motorOutput = maxPower;
-        } else {
-            motorOutput = kV * target * 0.5;
-        }
-
-        robot.launchMotor.set(-motorOutput);
-    }
+    
 
     @Override
     public void periodic() {
@@ -241,6 +177,17 @@ public class Launcher extends SubsystemBase {
     @Override
     public void onNewExHubBulkData() {
         robot.hoodServo.set(clamp(hoodPos, hoodMinPosition, hoodMaxPosition));
-        update();
+        double target = targetSpeed;
+        double velocity = -robot.launchEncoder.getCorrectedVelocity();
+
+        if (!enabled || target <= 0) {
+            motorOutput = 0;
+        } else if (velocity < target) {
+            motorOutput = maxPower;
+        } else {
+            motorOutput = kV * target * 0.5;
+        }
+
+        robot.launchMotor.set(-motorOutput);
     }
 }

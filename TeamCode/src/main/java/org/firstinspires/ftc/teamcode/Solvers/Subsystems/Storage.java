@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import static org.firstinspires.ftc.teamcode.Solvers.Constants.StorageConstants.*;
 
-import com.bylazar.configurables.annotations.Configurable;
 import com.seattlesolvers.solverslib.command.ConditionalCommand;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
@@ -19,12 +18,12 @@ public class Storage extends SubsystemBase {
 
     private final Robot robot = Robot.getInstance();
 
-    public static boolean full = false;
-    public static double gatePos = 0.0;
-    public boolean isFlapUp = true;
-    private boolean shooting = false;
-    private double intakePower = 0;
-    private double transferMotorPower = 0;
+    public static volatile boolean full = false;
+    public static volatile double gatePos = 0.0;
+    public volatile boolean isFlapUp = true;
+    private volatile boolean shooting = false;
+    private volatile double intakePower = 0;
+    private volatile double transferMotorPower = 0;
 
     public final InstantCommand Intake(){
         return new InstantCommand(() -> {
@@ -84,7 +83,7 @@ public class Storage extends SubsystemBase {
     }
 
     public SequentialCommandGroup intakeCommand(BooleanSupplier s) {
-        if (shooting){
+        if (shooting) {
             return new SequentialCommandGroup();
         }
         return new SequentialCommandGroup(
@@ -97,7 +96,7 @@ public class Storage extends SubsystemBase {
     }
 
     public SequentialCommandGroup OutakeCommand(BooleanSupplier s) {
-        if (shooting){
+        if (shooting) {
             return new SequentialCommandGroup();
         }
         return new SequentialCommandGroup(
@@ -108,22 +107,18 @@ public class Storage extends SubsystemBase {
     }
 
     public final InstantCommand FlapDown() {
-        return new InstantCommand(() -> {
-            isFlapUp = false;
-        });
+        return new InstantCommand(() -> isFlapUp = false);
     }
 
-    public final InstantCommand FlapUp(){
-        return new InstantCommand(() ->{
-            isFlapUp = true;
-        });
+    public final InstantCommand FlapUp() {
+        return new InstantCommand(() -> isFlapUp = true);
     }
 
     public final InstantCommand GateOpen() {
         return new InstantCommand(() -> gatePos = gateOpen);
     }
 
-    public final InstantCommand GateClose(){
+    public final InstantCommand GateClose() {
         return new InstantCommand(() -> gatePos = gateClosed);
     }
 

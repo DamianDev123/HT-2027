@@ -98,7 +98,7 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
         BlazeDummyPlug.engageMotorAccel(hwMap);
         this.telemetry = telemetry;
 
-
+        BlazeDummyPlug.engageBulkReadAcceleration(hwMap, Hub.CtrlHub, 1, () -> { subsystems.forEach(SubsystemBase::onNewExHubBulkData); return Unit.INSTANCE; });
         follower = org.firstinspires.ftc.teamcode.pedro.Constants.create(hwMap);
         Pedro3SingleDataLocalizer.setupPinpoint(follower, () -> subsystems.forEach(SubsystemBase::onNewPinpointData));
 
@@ -184,11 +184,6 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
         sotm = new ShootingWhileMoving(hwMap);
 
         drivetrain = new Drivetrain();
-
-        CommandScheduler.getInstance().registerSubsystem(
-                launcher,
-                turret
-        );
 
         voltageSensor = hwMap.voltageSensor;
         subsystems = List.of(drivetrain, sotm, turret, launcher, storage);

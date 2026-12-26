@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import static org.firstinspires.ftc.teamcode.Solvers.Constants.TurretConstants.*;
 
-import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.math.Pose;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
@@ -12,18 +11,23 @@ public class Turret extends SubsystemBase {
 
     private final Robot robot = Robot.getInstance();
 
-    public static double TargetAngle = 0;
-    public boolean enabled = true;
+    public static volatile double TargetAngle = 0;
 
     public double getHiveAngle() {
         Pose pose = robot.getRawPose();
         Pose hive = robot.getHive();
         double heading = pose.heading();
 
-        double x = pose.x() + TURRET_OFFSET_X * Math.cos(heading) - TURRET_OFFSET_Y * Math.sin(heading);
-        double y = pose.y() + TURRET_OFFSET_X * Math.sin(heading) + TURRET_OFFSET_Y * Math.cos(heading);
+        double x = pose.x()
+                + TURRET_OFFSET_X * Math.cos(heading)
+                - TURRET_OFFSET_Y * Math.sin(heading);
+        double y = pose.y()
+                + TURRET_OFFSET_X * Math.sin(heading)
+                + TURRET_OFFSET_Y * Math.cos(heading);
 
-        double angle = Math.toDegrees(heading - Math.atan2(hive.y() - y, hive.x() - x));
+        double angle = Math.toDegrees(
+                heading - Math.atan2(hive.y() - y, hive.x() - x)
+        );
         return Math.IEEEremainder(angle, 360);
     }
 
@@ -32,13 +36,13 @@ public class Turret extends SubsystemBase {
     }
 
     private void setServoAngle(double degrees) {
-        degrees = clamp(degrees, MIN_ANGLE, MAX_ANGLE);
-
-        double radians = Math.toRadians(degrees);
-
-        double position = SERVO_CENTER + SERVO_PPR * radians;
-
-        position = clamp(position, SERVO_MIN, SERVO_MAX);
+        double clampedDegrees = clamp(degrees, MIN_ANGLE, MAX_ANGLE);
+        double radians = Math.toRadians(clampedDegrees);
+        double position = clamp(
+                SERVO_CENTER + SERVO_PPR * radians,
+                SERVO_MIN,
+                SERVO_MAX
+        );
 
         robot.turretLeft.set(clamp(position + SERVO_OFFSET, SERVO_MIN, SERVO_MAX));
         robot.turretRight.set(clamp(position - SERVO_OFFSET, SERVO_MIN, SERVO_MAX));
