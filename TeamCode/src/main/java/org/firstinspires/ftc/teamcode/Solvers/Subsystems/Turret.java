@@ -29,7 +29,6 @@ public class Turret extends SubsystemBase {
 
     public void setTargetAngle(double degrees) {
         TargetAngle = clamp(degrees, MIN_ANGLE, MAX_ANGLE);
-        setServoAngle(TargetAngle);
     }
 
     private void setServoAngle(double degrees) {
@@ -56,9 +55,16 @@ public class Turret extends SubsystemBase {
     }
 
     @Override
-    public void onNewExHubBulkData() {
+    public void periodic() {
         if (enabled) {
             aim();
+        }
+    }
+
+    @Override
+    public void onNewExHubBulkData() {
+        if (enabled) {
+            setServoAngle(TargetAngle);
         }
     }
 

@@ -23,27 +23,30 @@ public class Storage extends SubsystemBase {
     public static double gatePos = 0.0;
     public boolean isFlapUp = true;
     private boolean shooting = false;
+    private double intakePower = 0;
+    private double transferMotorPower = 0;
 
     public final InstantCommand Intake(){
         return new InstantCommand(() -> {
-            robot.intakeMotor.set(-1);
-            if(!full)
-                robot.transferMotor.set(-1);
+            intakePower = -1;
+            if (!full) {
+                transferMotorPower = -1;
+            }
         });
     }
 
     public final InstantCommand Outake(){
         return new InstantCommand(() -> {
-            robot.intakeMotor.set(1);
-            robot.transferMotor.set(1);
+            intakePower = 1;
+            transferMotorPower = 1;
         });
     }
 
     public final InstantCommand Stop(){
         return new InstantCommand(() -> {
             shooting = false;
-            robot.intakeMotor.set(0);
-            robot.transferMotor.set(0);
+            intakePower = 0;
+            transferMotorPower = 0;
         });
     }
 
@@ -52,8 +55,8 @@ public class Storage extends SubsystemBase {
             shooting = true;
             full = false;
 
-            robot.intakeMotor.set(-1);
-            robot.transferMotor.set(-transferPower);
+            intakePower = -1;
+            transferMotorPower = -transferPower;
         });
     }
 
@@ -106,14 +109,12 @@ public class Storage extends SubsystemBase {
 
     public final InstantCommand FlapDown() {
         return new InstantCommand(() -> {
-            robot.flap.set(flapDown);
             isFlapUp = false;
         });
     }
 
     public final InstantCommand FlapUp(){
         return new InstantCommand(() ->{
-            robot.flap.set(flapUp);
             isFlapUp = true;
         });
     }
@@ -133,11 +134,19 @@ public class Storage extends SubsystemBase {
     );
 
     @Override
-    public void onNewExHubBulkData() {
-        robot.gate.set(gatePos);
-        if (!shooting && robot.transferMotor.getCurrent(CurrentUnit.AMPS)>transferMaxCurrent) {
+    public void periodic() {
+        double transferCurrent = robot.transferMotor.getCurrent(CurrentUnit.AMPS);
+        if (!shooting && transferCurrent > transferMaxCurrent) {
             full = true;
         }
-        robot.telemetry.addData("F",robot.transferMotor.getCurrent(CurrentUnit.AMPS));
+        robot.telemetry.addData("F", transferCurrent);
+    }
+
+    @Override
+    public void onNewExHubBulkData() {
+        robot.intakeMotor.set(intakePower);
+        robot.transferMotor.set(transferMotorPower);
+        robot.gate.set(gatePos);
+        robot.flap.set(isFlapUp ? flapUp : flapDown);
     }
 }

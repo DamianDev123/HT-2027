@@ -191,101 +191,56 @@ public class Launcher extends SubsystemBase {
 
 
 
+    /** Applies the cached flywheel target to the motor. */
     public void update() {
-
         double target = targetSpeed;
+        double velocity = -robot.launchEncoder.getCorrectedVelocity();
 
-        double velocity =
-                -robot.launchEncoder.getCorrectedVelocity();
-
-        if (target <= 0) {
+        if (!enabled || target <= 0) {
             motorOutput = 0;
         } else if (velocity < target) {
             motorOutput = maxPower;
+        } else {
+            motorOutput = kV * target * 0.5;
         }
-
-        else {
-            motorOutput = kV * target*0.5;
-        }
-
 
         robot.launchMotor.set(-motorOutput);
-
-        // Telemetry
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("Speed", velocity);
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("Target", target);
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("Error", target - velocity);
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("Power", -motorOutput);
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("Dist", robot.getGoalDistance());
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("Hood Position", hoodPos);
-
-        PanelsTelemetry.INSTANCE.getTelemetry()
-                .addData("At Speed", isAtSpeed.getAsBoolean());
-
-        PanelsTelemetry.INSTANCE.getTelemetry().update();
     }
 
-    // ==========================================
-    // PERIODIC
-    // ==========================================
-
     @Override
-    public void onNewExHubBulkData() {
-
-        robot.hoodServo.set(
-                clamp(hoodPos, hoodMinPosition, hoodMaxPosition)
-        );
-
+    public void periodic() {
         if (!enabled) {
-
             targetSpeed = 0;
             motorOutput = 0;
-
-            robot.launchMotor.set(0);
-
             return;
         }
 
-
-        // Manual mode
-        else if (manual) {
-
+        if (manual) {
             setGoal(manualSpeed);
-        }
-
-        // Shooting while moving
-        else if (Robot.shootingWhileMovingEnabled) {
-
+        } else if (Robot.shootingWhileMovingEnabled) {
             setGoal(ShootingWhileMoving.getFlywheelTicks());
-
             hoodPos = getHoodPos(ShootingWhileMoving.getHoodAngle());
-
-        }
-
-        // Normal stationary shooting
-        else {
-
+        } else {
             goalDistance = robot.getGoalDistance();
-
             speed = getFlywheelSpeed(goalDistance);
-
-            hoodPos = getHoodPos(robot.getGoalDistance());
-
+            hoodPos = getHoodPos(goalDistance);
             setGoal(speed);
         }
-        // Update flywheel
+
+        double velocity = -robot.launchEncoder.getCorrectedVelocity();
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("Speed", velocity);
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("Target", targetSpeed);
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("Error", targetSpeed - velocity);
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("Power", -motorOutput);
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("Dist", goalDistance);
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("Hood Position", hoodPos);
+        PanelsTelemetry.INSTANCE.getTelemetry().addData("At Speed", isAtSpeed.getAsBoolean());
+        PanelsTelemetry.INSTANCE.getTelemetry().update();
+    }
+
+    @Override
+    public void onNewExHubBulkData() {
+        robot.hoodServo.set(clamp(hoodPos, hoodMinPosition, hoodMaxPosition));
         update();
     }
 }

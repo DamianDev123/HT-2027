@@ -245,7 +245,7 @@ public class ShootingWhileMoving extends SubsystemBase {
     }
 
     @Override
-    public void onNewExHubBulkData() {
+    public void periodic() {
         Follower follower = robot.follower;
         Vector2D vel = follower.velocity().toVector2D();
 
