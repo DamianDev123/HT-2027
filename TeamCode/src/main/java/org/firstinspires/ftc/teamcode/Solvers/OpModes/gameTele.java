@@ -3,72 +3,107 @@ package org.firstinspires.ftc.teamcode.Solvers.Opmodes;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.seattlesolvers.solverslib.gamepad.GamepadEx;
-import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
-import java.util.function.BooleanSupplier;
+import dev.nextftc.hardware.lynx.NextLynxModule;
+import dev.nextftc.robot.opmode.BlazeBulkReadHook;
+import dev.nextftc.robot.opmode.BlazeOpMode;
+import dev.nextftc.robot.opmode.NextTeleop;
 
-import dev.anygeneric.blazeftc.BlazeDummyPlug;
+@NextTeleop(name = "gameTele", group = "TeleOp")
+public class gameTele extends BlazeOpMode {
+    private final Robot robot;
+    private boolean initialized;
+    private boolean previousLeftTrigger;
+    private boolean previousRightTrigger;
+    private boolean previousRightBumper;
+    private boolean previousLeftBumper;
 
-@TeleOp
-public class gameTele extends OpMode {
-    Follower follower;
-    boolean initalized = false;
-    private final Robot robot = Robot.getInstance();
-    Pose bottomLeft = new Pose(15, 134.2157, Math.toRadians(0));
-    Pose Hive = new Pose(42, 71, Math.toRadians(0));
-    Pose topLeft = new Pose(135,135, Math.toRadians(-90));
-    Pose topRight = new Pose(139.5,11.8, Math.toRadians(90));
-    Pose flowerLeft = new Pose(62.5,133, Math.toRadians(-90));
-    Pose flowerRight = new Pose(111,10.5, Math.toRadians(90));
-    GamepadEx gm1;
-    @Override
-    public void init() {
-        robot.init(hardwareMap,telemetry);
-        gm1 = new GamepadEx(gamepad1);
-        follower = robot.follower;
-        robot.storage.FlapUp().initialize();
-        robot.turret.InitTurret().initialize();
-        hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint").recalibrateIMU();
+    private final Pose bottomLeft = new Pose(15, 134.2157, Math.toRadians(0));
+    private final Pose hive = new Pose(42, 71, Math.toRadians(0));
+    private final Pose topLeft = new Pose(135, 135, Math.toRadians(-90));
+    private final Pose topRight = new Pose(139.5, 11.8, Math.toRadians(90));
+    private final Pose flowerLeft = new Pose(62.5, 133, Math.toRadians(-90));
+    private final Pose flowerRight = new Pose(111, 10.5, Math.toRadians(90));
+
+    public gameTele(Robot robot) {
+        super(robot, new BlazeBulkReadHook(NextLynxModule.Type.EXPANSION_HUB, false));
+        this.robot = robot;
     }
-    public final BooleanSupplier gamepadLeftTrigger = () ->
-            gm1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER)<0.4;
-    public final BooleanSupplier gamepadRightTrigger = () ->
-            gm1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER)<0.4;
-    public final BooleanSupplier gamepadRightBumper = () ->
-            gm1.getButton(GamepadKeys.Button.RIGHT_BUMPER);
+
+    private void initializeRobot() {
+        if (initialized) {
+            return;
+        }
+
+        robot.init(hardwareMap, telemetry);
+        hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint").recalibrateIMU();
+        initialized = true;
+    }
 
     @Override
-    public void loop() {
+    public void disabledPeriodic() {
+        initializeRobot();
+    }
 
-        if(gamepad1.dpad_down) follower.setPose(bottomLeft);
-        if(gamepad1.dpad_up) follower.setPose(Hive);
+    @Override
+    public void start() {
+        robot.storage.flapUp().schedule();
+        robot.turret.initTurret().schedule();
+    }
+
+    @Override
+    public void periodic() {
+        Follower follower = robot.follower;
+        if (gamepad1.dpad_down) follower.setPose(bottomLeft);
+        if (gamepad1.dpad_up) follower.setPose(hive);
         if (gamepad1.dpad_left) follower.setPose(topLeft);
         if (gamepad1.dpad_right) follower.setPose(topRight);
+        if (gamepad1.a) follower.setPose(flowerLeft);
+        if (gamepad1.b) follower.setPose(flowerRight);
 
-        if (gm1.getButton(GamepadKeys.Button.A)) follower.setPose(flowerLeft);
-        if (gm1.getButton(GamepadKeys.Button.B)) follower.setPose(flowerRight);
+        boolean leftTrigger = gamepad1.left_trigger > 0.4;
+        boolean rightTrigger = gamepad1.right_trigger > 0.4;
+        boolean rightBumper = gamepad1.right_bumper;
+        boolean leftBumper = gamepad1.left_bumper;
 
-        gm1.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER).whenReleased(robot.storage.actuateFlap);
+        if (leftTrigger && !previousLeftTrigger) {
+            robot.storage.shootCommand(() -> gamepad1.left_trigger < 0.4).schedule();
+        }
+        if (rightTrigger && !previousRightTrigger) {
+            robot.storage.intakeCommand(() -> gamepad1.right_trigger < 0.4).schedule();
+        }
+        if (rightBumper && !previousRightBumper) {
+            robot.storage.outakeCommand(() -> gamepad1.right_bumper).schedule();
+        }
+        if (!leftBumper && previousLeftBumper) {
+            robot.storage.actuateFlap().schedule();
+        }
 
-        if(gm1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER)>0.4) robot.schedule(robot.storage.shootCommand(gamepadLeftTrigger));
-        if(gm1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER)>0.4) robot.schedule(robot.storage.intakeCommand(gamepadRightTrigger));
-        if(gm1.getButton(GamepadKeys.Button.RIGHT_BUMPER)) robot.schedule(robot.storage.OutakeCommand(gamepadRightBumper));
+        previousLeftTrigger = leftTrigger;
+        previousRightTrigger = rightTrigger;
+        previousRightBumper = rightBumper;
+        previousLeftBumper = leftBumper;
 
-        double forward = gm1.getLeftY();
-        double lateral = -gm1.getLeftX();
-        double turn = -gm1.getRightX();
-        robot.drivetrain.move(forward,lateral,turn);
-        robot.updateLoop();
+        robot.drivetrain.move(
+                -gamepad1.left_stick_y,
+                -gamepad1.left_stick_x,
+                -gamepad1.right_stick_x
+        );
     }
 
     @Override
-    public void stop() {
+    public void onExpansionHubBulkData() {
+        robot.onNewExHubBulkData();
+    }
+
+    @Override
+    public void end() {
         Robot.autoInitialied = false;
-        BlazeDummyPlug.closeBlazeFTC();
+        robot.intakeMotor.setPower(0);
+        robot.transferMotor.setPower(0);
+        robot.launchMotor.setPower(0);
+        robot.launchMotor2.setPower(0);
     }
 }

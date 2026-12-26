@@ -41,6 +41,11 @@ public class Launcher extends SubsystemBase {
         speed = 0;
     }
 
+    public void stop() {
+        targetSpeed = 0;
+        motorOutput = 0;
+    }
+
     private double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(value, max));
     }
