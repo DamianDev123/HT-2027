@@ -11,7 +11,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
-import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Solvers.Subsystems.Drivetrain;
@@ -25,6 +24,7 @@ import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 import java.util.List;
 import java.util.Set;
 
+import dev.anygeneric.blazeftc.BlazeDummyPlug;
 import dev.anygeneric.blazeftc_pedro.Pedro3SingleDataLocalizer;
 import dev.nextftc.hardware.actuators.NextServo;
 import dev.nextftc.robot.Mechanism;
@@ -95,13 +95,20 @@ public class Robot implements NextRobot {
 
     public static boolean shootingWhileMovingEnabled = false;
     public static boolean autoInitialied = false;
+    private volatile boolean mechanismsEnabled;
 
     @Override
+    @NonNull
     public Set<Mechanism> getMechanisms() {
-        return Set.<Mechanism>of(drivetrain, sotm, turret, launcher, storage);
+        return mechanismsEnabled ? Set.copyOf(subsystems) : Set.of();
+    }
+
+    public void disableMechanismsForUtility() {
+        mechanismsEnabled = false;
     }
 
     public void init(HardwareMap hwMap, Telemetry telemetry) {
+        BlazeDummyPlug.engageMotorAccel(hwMap);
         this.telemetry = telemetry;
 
         hubs = hwMap.getAll(LynxModule.class);
@@ -155,6 +162,7 @@ public class Robot implements NextRobot {
                 follower,
                 () -> subsystems.forEach(SubsystemBase::onNewPinpointData)
         );
+        mechanismsEnabled = true;
     }
 
     public void onNewExHubBulkData() {
@@ -163,7 +171,7 @@ public class Robot implements NextRobot {
 
     @Override
     public void periodic() {
-        if (follower != null) {
+        if (mechanismsEnabled && follower != null) {
             updateLoop();
         }
     }

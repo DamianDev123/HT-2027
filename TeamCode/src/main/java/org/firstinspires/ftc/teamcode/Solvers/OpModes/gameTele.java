@@ -75,7 +75,7 @@ public class gameTele extends BlazeOpMode {
             robot.storage.intakeCommand(() -> gamepad1.right_trigger < 0.4).schedule();
         }
         if (rightBumper && !previousRightBumper) {
-            robot.storage.outakeCommand(() -> gamepad1.right_bumper).schedule();
+            robot.storage.outtakeCommand(() -> !gamepad1.right_bumper).schedule();
         }
         if (!leftBumper && previousLeftBumper) {
             robot.storage.actuateFlap().schedule();
@@ -101,6 +101,7 @@ public class gameTele extends BlazeOpMode {
     @Override
     public void end() {
         Robot.autoInitialied = false;
+        robot.storage.stopOutputs();
         robot.intakeMotor.setPower(0);
         robot.transferMotor.setPower(0);
         robot.launchMotor.setPower(0);

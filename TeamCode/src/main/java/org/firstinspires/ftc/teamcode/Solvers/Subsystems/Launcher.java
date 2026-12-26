@@ -24,6 +24,7 @@ public class Launcher extends SubsystemBase {
 
     private volatile double targetSpeed;
     private volatile double motorOutput;
+    private volatile boolean stopped;
     private volatile double hoodPos = 0.7;
     private volatile double goalDistance;
     private volatile double speed;
@@ -34,6 +35,7 @@ public class Launcher extends SubsystemBase {
                     && Math.abs(targetSpeed + robot.launchEncoder.getVelocity()) <= velocityTolerance;
 
     public void resetForOpMode() {
+        stopped = false;
         targetSpeed = 0;
         motorOutput = 0;
         hoodPos = 0.7;
@@ -42,6 +44,7 @@ public class Launcher extends SubsystemBase {
     }
 
     public void stop() {
+        stopped = true;
         targetSpeed = 0;
         motorOutput = 0;
     }
@@ -104,7 +107,7 @@ public class Launcher extends SubsystemBase {
 
     @Override
     public void periodic() {
-        if (!enabled) {
+        if (stopped || !enabled) {
             targetSpeed = 0;
             motorOutput = 0;
             return;

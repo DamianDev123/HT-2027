@@ -59,13 +59,13 @@ public class Red2TipAuto extends BlazeOpMode {
                 Commands.waitMs(100),
                 storage.shootCommand(),
 
-                storage.Intake(),
+                storage.intake(),
                 Commands.waitMs(500),
                 follow(paths.toIntake1(), 3000),
                 follow(paths.toIntakeRetry()),
                 follow(paths.toIntake1(), 500),
                 Commands.waitMs(500),
-                storage.Stop(),
+                storage.stop(),
 
                 Commands.waitMs(50),
                 follow(paths.toShoot1()),
@@ -73,19 +73,19 @@ public class Red2TipAuto extends BlazeOpMode {
                 storage.shootCommand(),
 
                 storage.flapDown(),
-                storage.Intake(),
+                storage.intake(),
                 Commands.waitMs(500),
                 follow(paths.toIntake2(), 2000),
                 Commands.waitMs(50),
-                storage.Stop(),
+                storage.stop(),
                 storage.shootCommand(),
                 storage.flapUp(),
 
-                storage.Intake(),
+                storage.intake(),
                 storage.flapDown(),
                 follow(paths.toIntake3(), 3700),
                 Commands.waitMs(2000),
-                storage.Stop(),
+                storage.stop(),
                 storage.flapUp(),
 
                 Commands.waitMs(50),
@@ -93,7 +93,7 @@ public class Red2TipAuto extends BlazeOpMode {
                 Commands.waitMs(500),
                 storage.shootCommand(),
 
-                storage.Intake(),
+                storage.intake(),
                 Commands.waitMs(500),
                 follow(paths.toPark()),
                 Commands.instant(this::finishAuto)
@@ -111,6 +111,7 @@ public class Red2TipAuto extends BlazeOpMode {
 
     private void finishAuto() {
         autoFinished = true;
+        robot.storage.stopOutputs();
         robot.launcher.stop();
         robot.intakeMotor.setPower(0);
         robot.transferMotor.setPower(0);
@@ -132,6 +133,7 @@ public class Red2TipAuto extends BlazeOpMode {
 
     @Override
     public void end() {
+        robot.storage.stopOutputs();
         robot.launcher.stop();
         robot.intakeMotor.setPower(0);
         robot.transferMotor.setPower(0);

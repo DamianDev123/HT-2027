@@ -31,7 +31,7 @@ public class Storage extends SubsystemBase {
         transferMotorPower = 0;
     }
 
-    public Command Intake() {
+    public Command intake() {
         return instant(() -> {
             intakePower = -1;
             if (!full) {
@@ -40,22 +40,24 @@ public class Storage extends SubsystemBase {
         });
     }
 
-    public Command Outake() {
+    public Command outtake() {
         return instant(() -> {
             intakePower = 1;
             transferMotorPower = 1;
         });
     }
 
-    public Command Stop() {
-        return instant(() -> {
-            shooting = false;
-            intakePower = 0;
-            transferMotorPower = 0;
-        });
+    public Command stop() {
+        return instant(this::stopOutputs);
     }
 
-    public Command Shoot() {
+    public void stopOutputs() {
+        shooting = false;
+        intakePower = 0;
+        transferMotorPower = 0;
+    }
+
+    public Command shoot() {
         return instant(() -> {
             shooting = true;
             full = false;
@@ -68,9 +70,9 @@ public class Storage extends SubsystemBase {
         return Groups.sequential(
                 gateOpen(),
                 Commands.waitMs(100),
-                Shoot(),
+                shoot(),
                 Commands.waitMs(1000),
-                Stop(),
+                stop(),
                 gateClose()
         );
     }
@@ -79,9 +81,9 @@ public class Storage extends SubsystemBase {
         return Groups.sequential(
                 gateOpen(),
                 Commands.waitMs(100),
-                Shoot(),
+                shoot(),
                 Commands.waitUntil(continueShooting),
-                Stop(),
+                stop(),
                 gateClose()
         );
     }
@@ -93,20 +95,20 @@ public class Storage extends SubsystemBase {
         return Groups.sequential(
                 gateClose(),
                 Commands.waitMs(100),
-                Intake(),
+                intake(),
                 Commands.waitUntil(continueIntaking),
-                Stop()
+                stop()
         );
     }
 
-    public Command outakeCommand(BooleanSupplier continueOutaking) {
+    public Command outtakeCommand(BooleanSupplier continueOuttaking) {
         if (shooting) {
             return instant(() -> {});
         }
         return Groups.sequential(
-                Outake(),
-                Commands.waitUntil(continueOutaking),
-                Stop()
+                outtake(),
+                Commands.waitUntil(continueOuttaking),
+                stop()
         );
     }
 
