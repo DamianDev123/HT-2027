@@ -7,9 +7,6 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.utils.Pair;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.HardwareMap;
-
 import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 
 import org.firstinspires.ftc.teamcode.Globals.Robot;
@@ -24,18 +21,19 @@ public class ShootingWhileMoving extends SubsystemBase {
     private static final Robot robot = Robot.getInstance();
     private static final ShotParameters latestShot = new ShotParameters();
 
-    private final DcMotor fl, fr, bl, br;
-
     // {time, forward, left, idle}
     private final ArrayDeque<double[]> powerHistory = new ArrayDeque<>();
     private Vector2D lastVel;
     private double lastTime, measuredX, measuredY;
 
-    public ShootingWhileMoving(HardwareMap h) {
-        fl = h.get(DcMotor.class, "fl");
-        fr = h.get(DcMotor.class, "fr");
-        bl = h.get(DcMotor.class, "bl");
-        br = h.get(DcMotor.class, "br");
+    public ShootingWhileMoving() {}
+
+    public void resetForOpMode() {
+        powerHistory.clear();
+        lastVel = null;
+        lastTime = 0;
+        measuredX = 0;
+        measuredY = 0;
     }
 
     public static void calculate(Pose robotPose, Vector2D robotVel, Vector2D accel,
@@ -149,8 +147,8 @@ public class ShootingWhileMoving extends SubsystemBase {
 
     // Returns the motor command that was set powerDelay seconds ago
     private double[] delayedPower(double now) {
-        double pFL = fl.getPower(), pFR = fr.getPower();
-        double pBL = bl.getPower(), pBR = br.getPower();
+        double pFL = robot.frontLeft.getPower(), pFR = robot.frontRight.getPower();
+        double pBL = robot.backLeft.getPower(), pBR = robot.backRight.getPower();
         boolean idle = Math.max(Math.max(Math.abs(pFL), Math.abs(pFR)),
                 Math.max(Math.abs(pBL), Math.abs(pBR))) < idlePower;
 

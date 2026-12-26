@@ -2,20 +2,17 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import static org.firstinspires.ftc.teamcode.Solvers.Constants.StorageConstants.*;
 
-import com.seattlesolvers.solverslib.command.ConditionalCommand;
-import com.seattlesolvers.solverslib.command.InstantCommand;
-import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
-import com.seattlesolvers.solverslib.command.WaitCommand;
-import com.seattlesolvers.solverslib.command.WaitUntilCommand;
-
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.commands.Commands;
+import com.pedropathing.ivy.groups.Groups;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 
 import java.util.function.BooleanSupplier;
 
 public class Storage extends SubsystemBase {
-
     private final Robot robot = Robot.getInstance();
 
     public static volatile boolean full = false;
@@ -25,8 +22,17 @@ public class Storage extends SubsystemBase {
     private volatile double intakePower = 0;
     private volatile double transferMotorPower = 0;
 
-    public final InstantCommand Intake(){
-        return new InstantCommand(() -> {
+    public void resetForOpMode() {
+        full = false;
+        gatePos = gateClosed;
+        isFlapUp = true;
+        shooting = false;
+        intakePower = 0;
+        transferMotorPower = 0;
+    }
+
+    public Command Intake() {
+        return instant(() -> {
             intakePower = -1;
             if (!full) {
                 transferMotorPower = -1;
@@ -34,99 +40,95 @@ public class Storage extends SubsystemBase {
         });
     }
 
-    public final InstantCommand Outake(){
-        return new InstantCommand(() -> {
+    public Command Outake() {
+        return instant(() -> {
             intakePower = 1;
             transferMotorPower = 1;
         });
     }
 
-    public final InstantCommand Stop(){
-        return new InstantCommand(() -> {
+    public Command Stop() {
+        return instant(() -> {
             shooting = false;
             intakePower = 0;
             transferMotorPower = 0;
         });
     }
 
-    public final InstantCommand Shoot(){
-        return new InstantCommand(() -> {
+    public Command Shoot() {
+        return instant(() -> {
             shooting = true;
             full = false;
-
             intakePower = -1;
             transferMotorPower = -transferPower;
         });
     }
 
-    public SequentialCommandGroup shootCommand() {
-        return new SequentialCommandGroup(
-                GateOpen(),
-                new WaitCommand(100),
+    public Command shootCommand() {
+        return Groups.sequential(
+                gateOpen(),
+                Commands.waitMs(100),
                 Shoot(),
-                new WaitCommand(1000),
+                Commands.waitMs(1000),
                 Stop(),
-                GateClose()
+                gateClose()
         );
     }
 
-    public SequentialCommandGroup shootCommand(BooleanSupplier s) {
-        shooting = true;
-        return new SequentialCommandGroup(
-                GateOpen(),
-                new WaitCommand(100),
+    public Command shootCommand(BooleanSupplier continueShooting) {
+        return Groups.sequential(
+                gateOpen(),
+                Commands.waitMs(100),
                 Shoot(),
-                new WaitUntilCommand(s),
+                Commands.waitUntil(continueShooting),
                 Stop(),
-                GateClose()
+                gateClose()
         );
     }
 
-    public SequentialCommandGroup intakeCommand(BooleanSupplier s) {
+    public Command intakeCommand(BooleanSupplier continueIntaking) {
         if (shooting) {
-            return new SequentialCommandGroup();
+            return instant(() -> {});
         }
-        return new SequentialCommandGroup(
-                GateClose(),
-                new WaitCommand(100),
+        return Groups.sequential(
+                gateClose(),
+                Commands.waitMs(100),
                 Intake(),
-                new WaitUntilCommand(s),
+                Commands.waitUntil(continueIntaking),
                 Stop()
         );
     }
 
-    public SequentialCommandGroup OutakeCommand(BooleanSupplier s) {
+    public Command outakeCommand(BooleanSupplier continueOutaking) {
         if (shooting) {
-            return new SequentialCommandGroup();
+            return instant(() -> {});
         }
-        return new SequentialCommandGroup(
+        return Groups.sequential(
                 Outake(),
-                new WaitUntilCommand(s),
+                Commands.waitUntil(continueOutaking),
                 Stop()
         );
     }
 
-    public final InstantCommand FlapDown() {
-        return new InstantCommand(() -> isFlapUp = false);
+    public Command flapDown() {
+        return instant(() -> isFlapUp = false);
     }
 
-    public final InstantCommand FlapUp() {
-        return new InstantCommand(() -> isFlapUp = true);
+    public Command flapUp() {
+        return instant(() -> isFlapUp = true);
     }
 
-    public final InstantCommand GateOpen() {
-        return new InstantCommand(() -> gatePos = gateOpen);
+    public Command gateOpen() {
+        return instant(() -> gatePos = gateOpen);
     }
 
-    public final InstantCommand GateClose() {
-        return new InstantCommand(() -> gatePos = gateClosed);
+    public Command gateClose() {
+        return instant(() -> gatePos = gateClosed);
     }
 
-    public final ConditionalCommand actuateFlap = new ConditionalCommand(
-            FlapDown(),
-            FlapUp(),
-            () -> isFlapUp
-    );
+    public Command actuateFlap() {
+        return Commands.conditional(() -> isFlapUp, flapDown(), flapUp());
+    }
 
     @Override
     public void periodic() {
@@ -139,9 +141,9 @@ public class Storage extends SubsystemBase {
 
     @Override
     public void onNewExHubBulkData() {
-        robot.intakeMotor.set(intakePower);
-        robot.transferMotor.set(transferMotorPower);
-        robot.gate.set(gatePos);
-        robot.flap.set(isFlapUp ? flapUp : flapDown);
+        robot.intakeMotor.setPower(intakePower);
+        robot.transferMotor.setPower(transferMotorPower);
+        robot.gate.setPosition(gatePos);
+        robot.flap.setPosition(isFlapUp ? flapUp : flapDown);
     }
 }

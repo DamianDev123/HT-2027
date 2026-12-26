@@ -32,6 +32,7 @@ dependencies {
     implementation project(':FtcRobotController')
 
     implementation 'com.pedropathing:tuning:1.0.3'
+    implementation 'dev.nextftc.v2:pedro:0.4.0'
     implementation "dev.anygeneric:blazeftc:0.1.68s"
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
     implementation 'dev.anygeneric:blazeftc_pedro3:0.1.68s'

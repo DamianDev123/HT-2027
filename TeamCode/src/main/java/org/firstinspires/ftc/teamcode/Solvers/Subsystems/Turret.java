@@ -2,16 +2,20 @@ package org.firstinspires.ftc.teamcode.Solvers.Subsystems;
 
 import static org.firstinspires.ftc.teamcode.Solvers.Constants.TurretConstants.*;
 
+import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
-import com.seattlesolvers.solverslib.command.InstantCommand;
-import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
+
 import org.firstinspires.ftc.teamcode.Globals.Robot;
+import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 
 public class Turret extends SubsystemBase {
-
     private final Robot robot = Robot.getInstance();
 
     public static volatile double TargetAngle = 0;
+
+    public void resetForOpMode() {
+        TargetAngle = 0;
+    }
 
     public double getHiveAngle() {
         Pose pose = robot.getRawPose();
@@ -44,8 +48,8 @@ public class Turret extends SubsystemBase {
                 SERVO_MAX
         );
 
-        robot.turretLeft.set(clamp(position + SERVO_OFFSET, SERVO_MIN, SERVO_MAX));
-        robot.turretRight.set(clamp(position - SERVO_OFFSET, SERVO_MIN, SERVO_MAX));
+        robot.turretLeft.setPosition(clamp(position + SERVO_OFFSET, SERVO_MIN, SERVO_MAX));
+        robot.turretRight.setPosition(clamp(position - SERVO_OFFSET, SERVO_MIN, SERVO_MAX));
     }
 
     private double clamp(double value, double min, double max) {
@@ -72,7 +76,7 @@ public class Turret extends SubsystemBase {
         }
     }
 
-    public InstantCommand InitTurret() {
-        return new InstantCommand(this::aim);
+    public Command initTurret() {
+        return instant(this::aim);
     }
 }

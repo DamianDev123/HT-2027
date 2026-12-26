@@ -4,27 +4,26 @@ import com.pedropathing.algorithm.Algorithm;
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.behaviors.EndCondition;
+import com.pedropathing.ivy.commands.Commands;
 import com.pedropathing.paths.Path;
-import com.seattlesolvers.solverslib.command.CommandBase;
+
+import org.firstinspires.ftc.teamcode.Globals.Robot;
 
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-public class FollowPathCommand extends CommandBase {
-    /**
-     * The global max powers given to {@link #setGlobalMaxPower(double)}, remembered per follower so that they last as
-     * long as the follower does (normally the OpMode) without permanently changing a {@link ForesightConfig}, which is
-     * usually a static field shared between OpModes.
-     */
-    private static final Map<Follower, Double> globalMaxPowers = Collections.synchronizedMap(new WeakHashMap<>());
+public class FollowPathCommand {
+    private static final Map<Follower, Double> globalMaxPowers =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final Follower follower;
     private final Path path;
     private final boolean holdEnd;
     private double maxPower = Double.NaN;
     private double globalMaxPower = Double.NaN;
-    private boolean previousHoldEnd;
 
     public FollowPathCommand(Follower follower, Path path) {
         this(follower, path, true);
@@ -46,16 +45,8 @@ public class FollowPathCommand extends CommandBase {
     }
 
     /**
-     * Sets the Global Maximum Power for the follower when this command is initialized: it applies to this path and to
-     * every later FollowPathCommand for the same follower that is not given its own maxPower, and it overwrites the
-     * maxPower given in the constructor. Pass 1.0 to remove the limit again.
-     * <p>
-     * The global max power is remembered per follower, so it lasts as long as the follower does (normally the OpMode)
-     * and does not change your {@link ForesightConfig}. It only affects paths followed through FollowPathCommand.
-     * Like maxPower, it requires the follower to use the {@link Foresight} algorithm.
-     *
-     * @param globalMaxPower The new globalMaxPower, as a fraction (0, 1] of the robot's maximum achievable speed
-     * @return This command for compatibility in command groups
+     * Sets the maximum power for this path and future paths for this follower
+     * that do not provide their own limit. Pass 1.0 to clear the limit.
      */
     public FollowPathCommand setGlobalMaxPower(double globalMaxPower) {
         this.globalMaxPower = validateMaxPower(globalMaxPower, "globalMaxPower");
@@ -63,76 +54,66 @@ public class FollowPathCommand extends CommandBase {
         return this;
     }
 
-    @Override
-    public void initialize() {
-        if (!Double.isNaN(globalMaxPower)) {
-            globalMaxPowers.put(follower, globalMaxPower);
-        }
+    public Command command() {
+        boolean[] previousHoldEnd = new boolean[1];
 
-        double pathMaxPower = maxPower;
+        return Command.build()
+                .setStart(() -> {
+                    if (!Double.isNaN(globalMaxPower)) {
+                        globalMaxPowers.put(follower, globalMaxPower);
+                    }
 
-        if (Double.isNaN(pathMaxPower)) {
-            Double rememberedGlobalMaxPower = globalMaxPowers.get(follower);
+                    double pathMaxPower = maxPower;
+                    if (Double.isNaN(pathMaxPower)) {
+                        Double remembered = globalMaxPowers.get(follower);
+                        if (remembered != null) {
+                            pathMaxPower = remembered;
+                        }
+                    }
 
-            if (rememberedGlobalMaxPower != null) {
-                pathMaxPower = rememberedGlobalMaxPower;
-            }
-        }
+                    Path pathToFollow = path;
+                    if (!Double.isNaN(pathMaxPower)) {
+                        pathToFollow = path.with(foresightConfig().maxPathSpeed.at(pathMaxPower));
+                    }
 
-        Path pathToFollow = path;
-
-        if (!Double.isNaN(pathMaxPower)) {
-            pathToFollow = path.with(foresightConfig().maxPathSpeed.at(pathMaxPower));
-        }
-
-        previousHoldEnd = follower.holdEnd.get();
-        follower.holdEnd.set(holdEnd);
-        follower.follow(pathToFollow);
+                    previousHoldEnd[0] = follower.holdEnd.get();
+                    follower.holdEnd.set(holdEnd);
+                    follower.follow(pathToFollow);
+                })
+                .setDone(follower::atParametricEnd)
+                .setEnd(endCondition -> {
+                    if (endCondition == EndCondition.INTERRUPTED && follower.following()) {
+                        if (holdEnd) {
+                            follower.hold(follower.pose());
+                        } else {
+                            follower.stop();
+                        }
+                    }
+                    follower.holdEnd.set(previousHoldEnd[0]);
+                })
+                .requiring(Robot.getInstance().drivetrain);
     }
 
-    @Override
-    public void end(boolean interrupted) {
-        if (interrupted && follower.following()) {
-            if (holdEnd) {
-                follower.hold(follower.pose());
-            } else {
-                follower.stop();
-            }
-        }
-
-        follower.holdEnd.set(previousHoldEnd);
-    }
-
-    @Override
-    public boolean isFinished() {
-        // Follower#isBusy() clears once the robot has settled at the end of the path (or the algorithm's hold
-        // timeout, 100 ms by default, elapsed) while holding the end pose. With holdEnd false the follower goes idle
-        // instead and the algorithm never clears its busy flag, so also finish once the follower is no longer
-        // following or holding.
-        return follower.atParametricEnd();
+    public Command withTimeout(double timeoutMs) {
+        return command().raceWith(Commands.waitMs(timeoutMs));
     }
 
     private double validateMaxPower(double value, String name) {
-        if (Double.isNaN(value) || value <= 0) {
+        if (Double.isNaN(value) || value <= 0 || value > 1) {
             throw new IllegalArgumentException(name + " must be in (0, 1], but was " + value);
         }
-
-        // Fail when the command is created rather than in the middle of an auto if the algorithm cannot limit speed
         foresightConfig();
-
         return value;
     }
 
     private ForesightConfig foresightConfig() {
         Algorithm algorithm = follower.algorithm();
-
         if (!(algorithm instanceof Foresight)) {
             throw new UnsupportedOperationException(
-                    "FollowPathCommand's maxPower requires the follower to use Pedro Pathing's Foresight algorithm "
-                            + "(the follower's algorithm is " + algorithm + "). "
-                            + "Limit the speed through your algorithm's own config instead.");
+                    "FollowPathCommand maxPower requires Pedro Pathing's Foresight algorithm; got "
+                            + algorithm + ". Limit speed in the algorithm config instead."
+            );
         }
-
         return ((Foresight) algorithm).config;
     }
 }
