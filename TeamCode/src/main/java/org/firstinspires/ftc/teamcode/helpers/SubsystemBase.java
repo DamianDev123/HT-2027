@@ -41,7 +41,7 @@ public abstract class SubsystemBase implements Subsystem {
     }
     /// When new data is available from the control hub. This only runs if blaze
     /// is enabled. Subsystems should make sure that they function without blaze
-    public void onNewCtrlHubBulkData() {}
+    public void onNewExHubBulkData() {}
 
     /// When new pinpoint data is available. This only runs if blaze is enabled.
     /// Subsystems should make sure that they function without blaze.

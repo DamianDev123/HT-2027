@@ -133,7 +133,7 @@ public class Storage extends SubsystemBase {
     );
 
     @Override
-    public void periodic() {
+    public void onNewExHubBulkData() {
         robot.gate.set(gatePos);
         if (!shooting && robot.transferMotor.getCurrent(CurrentUnit.AMPS)>transferMaxCurrent) {
             full = true;

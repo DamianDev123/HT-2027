@@ -242,7 +242,7 @@ public class Launcher extends SubsystemBase {
     // ==========================================
 
     @Override
-    public void periodic() {
+    public void onNewExHubBulkData() {
 
         robot.hoodServo.set(
                 clamp(hoodPos, hoodMinPosition, hoodMaxPosition)

@@ -56,7 +56,7 @@ public class Turret extends SubsystemBase {
     }
 
     @Override
-    public void periodic() {
+    public void onNewExHubBulkData() {
         if (enabled) {
             aim();
         }
