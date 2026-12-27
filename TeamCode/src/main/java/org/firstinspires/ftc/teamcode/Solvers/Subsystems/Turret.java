@@ -4,6 +4,8 @@ import static org.firstinspires.ftc.teamcode.Solvers.Constants.TurretConstants.*
 
 import com.pedropathing.math.Pose;
 import com.seattlesolvers.solverslib.command.InstantCommand;
+
+import org.firstinspires.ftc.teamcode.helpers.HelpersFunction;
 import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
@@ -28,7 +30,7 @@ public class Turret extends SubsystemBase {
         double angle = Math.toDegrees(
                 heading - Math.atan2(hive.y() - y, hive.x() - x)
         );
-        return Math.IEEEremainder(angle, 360);
+        return HelpersFunction.wrapAngleDegrees(angle);
     }
 
     public void setTargetAngle(double degrees) {
@@ -53,23 +55,19 @@ public class Turret extends SubsystemBase {
     }
 
     private void aim() {
-        setTargetAngle(Robot.shootingWhileMovingEnabled
-                ? ShootingWhileMoving.getTurretAngle()
-                : getHiveAngle());
+        setTargetAngle(getHiveAngle());
     }
 
     @Override
     public void periodic() {
-        if (enabled) {
-            aim();
-        }
+        aim();
+        robot.telemetry.addData("RobotPose", robot.getPose());
+        robot.telemetry.addData("turretAngle", TargetAngle);
     }
 
     @Override
     public void onNewExHubBulkData() {
-        if (enabled) {
-            setServoAngle(TargetAngle);
-        }
+       setServoAngle(TargetAngle);
     }
 
     public InstantCommand InitTurret() {

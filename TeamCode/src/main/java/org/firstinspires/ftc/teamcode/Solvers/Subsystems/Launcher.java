@@ -164,8 +164,8 @@ public class Launcher extends SubsystemBase {
         }
 
         double velocity = -robot.launchEncoder.getCorrectedVelocity();
-        PanelsTelemetry.INSTANCE.getTelemetry().addData("Speed", velocity);
-        PanelsTelemetry.INSTANCE.getTelemetry().addData("Target", targetSpeed);
+        robot.telemetry.addData("Speed", velocity);
+        robot.telemetry.addData("Target", targetSpeed);
         PanelsTelemetry.INSTANCE.getTelemetry().addData("Error", targetSpeed - velocity);
         PanelsTelemetry.INSTANCE.getTelemetry().addData("Power", -motorOutput);
         PanelsTelemetry.INSTANCE.getTelemetry().addData("Dist", goalDistance);

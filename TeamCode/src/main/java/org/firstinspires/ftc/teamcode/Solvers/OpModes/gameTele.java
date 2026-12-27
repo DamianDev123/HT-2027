@@ -5,6 +5,7 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.gamepad.GamepadEx;
 import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 
@@ -44,7 +45,7 @@ public class gameTele extends OpMode {
 
     @Override
     public void loop() {
-
+        CommandScheduler.getInstance().run();
         if(gamepad1.dpad_down) follower.setPose(bottomLeft);
         if(gamepad1.dpad_up) follower.setPose(Hive);
         if (gamepad1.dpad_left) follower.setPose(topLeft);
@@ -69,6 +70,7 @@ public class gameTele extends OpMode {
     @Override
     public void stop() {
         Robot.autoInitialied = false;
-        BlazeDummyPlug.closeBlazeFTC();
+        if(Robot.blazeFTC)
+            BlazeDummyPlug.closeBlazeFTC();
     }
 }

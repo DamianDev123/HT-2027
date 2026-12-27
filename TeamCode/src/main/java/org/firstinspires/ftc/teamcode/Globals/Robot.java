@@ -41,6 +41,7 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     public static Robot getInstance() {
         return instance;
     }
+    public static boolean blazeFTC = false;
 
     // ---------------- HARDWARE ----------------
 
@@ -94,13 +95,16 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
     // ---------------- INITIALIZATION ----------------
 
     public void init(HardwareMap hwMap, Telemetry telemetry) {
-        BlazeDummyPlug.initializeBlazeFTC(hwMap);
-        BlazeDummyPlug.engageMotorAccel(hwMap);
+        if(blazeFTC){
+            BlazeDummyPlug.initializeBlazeFTC(hwMap);
+            BlazeDummyPlug.engageMotorAccel(hwMap);
+        }
         this.telemetry = telemetry;
-
-        BlazeDummyPlug.engageBulkReadAcceleration(hwMap, Hub.ExHub, 1, () -> { subsystems.forEach(SubsystemBase::onNewExHubBulkData); return Unit.INSTANCE; });
+        if(blazeFTC)
+            BlazeDummyPlug.engageBulkReadAcceleration(hwMap, Hub.ExHub, 1, () -> { subsystems.forEach(SubsystemBase::onNewExHubBulkData); return Unit.INSTANCE; });
         follower = org.firstinspires.ftc.teamcode.pedro.Constants.create(hwMap);
-        Pedro3SingleDataLocalizer.setupPinpoint(follower, () -> subsystems.forEach(SubsystemBase::onNewPinpointData));
+        if(blazeFTC)
+            Pedro3SingleDataLocalizer.setupPinpoint(follower, () -> subsystems.forEach(SubsystemBase::onNewPinpointData));
 
         if(!autoInitialied)
             initializedPoses();
@@ -309,7 +313,10 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
         hiveIndex = (getPose().y() > 70.75) ? 1 : 0;
 
-
+        if(!blazeFTC){
+            subsystems.forEach(SubsystemBase::onNewExHubBulkData);
+            follower.update();
+        }
         // Drawing
         Drawing.drawRobot(follower.pose());
         Drawing.update();
