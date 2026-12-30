@@ -11,5 +11,8 @@ public class Constants {
     public static double RobotHeight = 17;
 
 
+    public static Pose flowerLeft = new Pose(62.5,133, Math.toRadians(-90));
+    public static Pose flowerRight = new Pose(111,10.5, Math.toRadians(90));
+
     public static Pose[] redHive = new Pose[] {new Pose(58,54),new Pose(58,92)};
 }

@@ -27,8 +27,6 @@ public class gameTele extends OpMode {
     Pose Hive = new Pose(42, 71, Math.toRadians(0));
     Pose topLeft = new Pose(135,135, Math.toRadians(-90));
     Pose topRight = new Pose(139.5,11.8, Math.toRadians(90));
-    Pose flowerLeft = new Pose(62.5,133, Math.toRadians(-90));
-    Pose flowerRight = new Pose(111,10.5, Math.toRadians(90));
     GamepadEx gm1;
     @Override
     public void init() {
@@ -65,7 +63,11 @@ public class gameTele extends OpMode {
         double forward = gm1.getLeftY();
         double lateral = -gm1.getLeftX();
         double turn = -gm1.getRightX();
-        robot.drivetrain.move(forward,lateral,turn);
+        if (robot.storage.isFlapUp) {
+            robot.drivetrain.move(forward,lateral,turn);
+        } else {
+            robot.drivetrain.alignToFlower(lateral);
+        }
         robot.updateLoop();
     }
 
