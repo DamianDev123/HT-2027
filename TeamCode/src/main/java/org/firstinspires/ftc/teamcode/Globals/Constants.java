@@ -4,9 +4,12 @@ import com.pedropathing.math.Pose;
 
 //import com.acmerobotics.dashboard.config.Config;
 public class Constants {
-    public static Pose redStartingPose = new Pose(34,9, Math.PI/2);
+    public static Pose redStartingPose = new Pose(54.8581, 7.835, Math.PI);
     public static String ALLIANCE_COLOR = "RED";
-    public static final double FIELD_SIZE = 141.5;
+    public static final double FIELD_SIZE = 144;
+    public static double RobotWidth = 17;
+    public static double RobotHeight = 17;
 
-    public static Pose[] redHive = new Pose[] {new Pose(58,50                                                                                   ),new Pose(58,FIELD_SIZE-50.0)};
+
+    public static Pose[] redHive = new Pose[] {new Pose(58,54),new Pose(58,92)};
 }

@@ -128,6 +128,10 @@ public class Storage extends SubsystemBase {
             () -> isFlapUp
     );
 
+    public boolean isShooting() {
+        return shooting;
+    }
+
     @Override
     public void periodic() {
         double transferCurrent = robot.transferMotor.getCurrent(CurrentUnit.AMPS);
@@ -135,10 +139,16 @@ public class Storage extends SubsystemBase {
             full = true;
         }
         robot.telemetry.addData("F", transferCurrent);
+        robot.telemetry.addData("Transfer", !shooting ? "not shooting"
+                : !robot.turret.isReady() ? "PAUSED: turret"
+                : robot.sotm.isHoldingFire() ? "PAUSED: see Holding Fire"
+                : "feeding");
     }
 
     @Override
     public void onNewExHubBulkData() {
+        // Stop the intake too, or it pushes balls through the stopped transfer
+        boolean hold = shooting && (robot.sotm.isHoldingFire() || !robot.turret.isReady());
         robot.intakeMotor.set(intakePower);
         robot.transferMotor.set(transferMotorPower);
         robot.gate.set(gatePos);

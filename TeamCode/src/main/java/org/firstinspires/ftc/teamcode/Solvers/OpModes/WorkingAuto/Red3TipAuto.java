@@ -84,7 +84,7 @@ public class Red3TipAuto extends CommandOpMode {
                 storage.Stop(),
                 storage.FlapUp(),
 
-                new WaitCommand(50),
+                new WaitCommand(1400),
                 // Second shooting position
                 new FollowPathCommand(follower, paths.toShoot2()),
                 new WaitCommand(500),
@@ -107,6 +107,8 @@ public class Red3TipAuto extends CommandOpMode {
 
                 // Shoot third pickup
                 storage.shootCommand(),
+                new FollowPathCommand(follower, paths.toPark()),
+                new WaitCommand(50),
                 new InstantCommand(this::requestOpModeStop)
 
         ));

@@ -7,6 +7,7 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
@@ -89,12 +90,14 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
     // ---------------- SOTM ----------------
 
-    public static boolean shootingWhileMovingEnabled = false;
+    public static boolean shootingWhileMovingEnabled = true;
     public static boolean autoInitialied = false;
 
     // ---------------- INITIALIZATION ----------------
 
     public void init(HardwareMap hwMap, Telemetry telemetry) {
+        // Drop subsystems and commands left over from the last opmode, or they keep running too
+        CommandScheduler.getInstance().reset();
         if(blazeFTC){
             BlazeDummyPlug.initializeBlazeFTC(hwMap);
             BlazeDummyPlug.engageMotorAccel(hwMap);
@@ -156,16 +159,21 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
         // ---------------- SERVOS ----------------
 
         turretLeft = new ServoEx(hwMap, "turretServo1")
-                .setCachingTolerance(0.001);
+                .setCachingTolerance(0.001)
+                .setPwm(new PwmControl.PwmRange(500, 2500));
 
         turretRight = new ServoEx(hwMap, "turretServo2")
-                .setCachingTolerance(0.001);
+                .setCachingTolerance(0.001)
+                .setPwm(new PwmControl.PwmRange(500, 2500));
+
 
         flap = new ServoEx(hwMap, "Flap")
                 .setCachingTolerance(0.001);
 
         hoodServo = new ServoEx(hwMap, "Hood")
-                .setCachingTolerance(0.001);
+                .setCachingTolerance(0.001)
+                .setPwm(new PwmControl.PwmRange(500, 2500));
+
 
         gate = new ServoEx(hwMap, "Gate")
                 .setCachingTolerance(0.001);
@@ -179,13 +187,15 @@ public class Robot extends com.seattlesolvers.solverslib.command.Robot {
 
         // ---------------- SUBSYSTEMS ----------------
 
+        // Subsystems run in the order they're created. sotm goes first so the turret and
+        // launcher use this loop's shot instead of the last one
+        sotm = new ShootingWhileMoving(hwMap);
+
         launcher = new Launcher();
 
         turret = new Turret();
 
         storage = new Storage();
-
-        sotm = new ShootingWhileMoving(hwMap);
 
         drivetrain = new Drivetrain();
 

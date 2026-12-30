@@ -9,23 +9,23 @@ public class Red2TipPaths {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(54.8581, 7.835, 180);
-    private final Pose toIntake1 = poseFactory.of(10.4492, 8.5484, -90);
-    private final Pose toIntake1Control1 = poseFactory.of(21.9412, 60.6062, 0);
-    private final Pose toIntakeRetry = poseFactory.of(10.7912, 16.8152, -92.369);
-    private final Pose toShoot1Start = poseFactory.of(10.7912, 16.8152, -90);
+    private final Pose start = poseFactory.of(58, 8, 90);
+    private final Pose toIntake1 = poseFactory.of(7.9554, 8.809, -90);
+    private final Pose toIntake1Control1 = poseFactory.of(30.154, 40.6147, 0);
+    private final Pose toIntakeRetry = poseFactory.of(8.0359, 15.7879, -90.661);
+    private final Pose toShoot1Start = poseFactory.of(8.0359, 15.7879, -90);
     private final Pose toShoot1 = poseFactory.of(38.688, 120.1212, 90);
     private final Pose toShoot1Control1 = poseFactory.of(54.4089, 5.8021, 0);
     private final Pose toShoot1Control2 = poseFactory.of(19.457, 127.1144, 0);
     private final Pose toIntake2Start = poseFactory.of(38.688, 120.1212, 90);
-    private final Pose toIntake2 = poseFactory.of(47.5602, 128.9181, 90);
+    private final Pose toIntake2 = poseFactory.of(48.4601, 126.7751, 90);
     private final Pose toIntake2Control1 = poseFactory.of(49.0916, 116.874, 0);
-    private final Pose toIntake3Start = poseFactory.of(47.5602, 128.9181, 90);
-    private final Pose toIntake3 = poseFactory.of(15.2525, 46.8351, 180);
+    private final Pose toIntake3Start = poseFactory.of(48.4601, 126.7751, 90);
+    private final Pose toIntake3 = poseFactory.of(17.684, 47.185, 180);
     private final Pose toIntake3Control1 = poseFactory.of(11.3555, 72.0976, 0);
-    private final Pose toIntake3Control2 = poseFactory.of(48.9945, 46.5398, 0);
-    private final Pose toShoot2 = poseFactory.of(46.9861, 127.2982, -139.5246);
-    private final Pose toShoot2Control1 = poseFactory.of(51.1633, 46.8616, 0);
+    private final Pose toIntake3Control2 = poseFactory.of(36.745, 44.7075, 0);
+    private final Pose toShoot2 = poseFactory.of(45.6917, 125.3646, -140.4922);
+    private final Pose toShoot2Control1 = poseFactory.of(38.7044, 43.0427, 0);
     private final Pose toShoot2Control2 = poseFactory.of(16.8768, 101.6048, 0);
     private final Pose toPark = poseFactory.of(9.3996, 98.7053, 86.7073);
     private final Pose toParkControl1 = poseFactory.of(23.9933, 138.4991, 0);

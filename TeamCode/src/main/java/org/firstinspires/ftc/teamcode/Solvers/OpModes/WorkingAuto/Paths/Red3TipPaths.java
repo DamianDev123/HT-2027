@@ -7,29 +7,34 @@ import com.pedropathing.paths.Path;
 
 public class Red3TipPaths {
 
+
+
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(54.8581, 7.835, 180);
-    private final Pose toIntake1 = poseFactory.of(10.4492, 8.5484, -90);
-    private final Pose toIntake1Control1 = poseFactory.of(21.9412, 60.6062, 0);
-    private final Pose toIntakeRetry = poseFactory.of(10.7912, 16.8152, -92.369);
-    private final Pose toShoot1Start = poseFactory.of(10.7912, 16.8152, -90);
+    private final Pose start = poseFactory.of(55.1326, 8.8297, 90);
+    private final Pose toIntake1 = poseFactory.of(7.6213, 9.1002, -90);
+    private final Pose toIntake1Control1 = poseFactory.of(33.4579, 43.2836, 0);
+    private final Pose toIntakeRetry = poseFactory.of(7.7577, 17.2479, -90.9588);
+    private final Pose toShoot1Start = poseFactory.of(7.7577, 17.2479, -90);
     private final Pose toShoot1 = poseFactory.of(38.688, 120.1212, 90);
     private final Pose toShoot1Control1 = poseFactory.of(57.3992, 8.7886, 0);
     private final Pose toShoot1Control2 = poseFactory.of(15.8392, 132.5047, 0);
     private final Pose toIntake2Start = poseFactory.of(38.688, 120.1212, 90);
-    private final Pose toIntake2 = poseFactory.of(47.5602, 128.9181, 90);
+    private final Pose toIntake2 = poseFactory.of(46.8037, 126.3582, 90);
     private final Pose toIntake2Control1 = poseFactory.of(49.0916, 116.874, 0);
-    private final Pose toIntake3Start = poseFactory.of(47.5602, 128.9181, 90);
-    private final Pose toIntake3 = poseFactory.of(8.965, 46.9055, 180);
+    private final Pose toIntake3Start = poseFactory.of(46.8037, 126.3582, 90);
+    private final Pose toIntake3 = poseFactory.of(14.2486, 46.8971, 180);
     private final Pose toIntake3Control1 = poseFactory.of(11.3555, 72.0976, 0);
     private final Pose toIntake3Control2 = poseFactory.of(48.9945, 46.5398, 0);
-    private final Pose toShoot2 = poseFactory.of(30.7476, 12.6255, 122.4331);
-    private final Pose toIntake4 = poseFactory.of(8.9293, 90.6099, 84.7967);
-    private final Pose toIntake4Control1 = poseFactory.of(25.4958, 58.6549, 0);
-    private final Pose toIntake4Control2 = poseFactory.of(6.2823, 61.5429, 0);
-    private final Pose toShoot3Start = poseFactory.of(8.9293, 90.6099, 90);
-    private final Pose toShoot3 = poseFactory.of(37.5923, 10.4278, 90);
+    private final Pose toShoot2 = poseFactory.of(30.7476, 12.6255, 115.707);
+    private final Pose toIntake4 = poseFactory.of(61.7499, 124.3099, 38.283);
+    private final Pose toIntake4Control1 = poseFactory.of(8.4178, 136.2946, 0);
+    private final Pose toIntake4Control2 = poseFactory.of(18.8752, 90.4702, 0);
+    private final Pose toShoot3 = poseFactory.of(37.5923, 10.4278, 93.5536);
+    private final Pose toShoot3Control1 = poseFactory.of(0, 82.1966, 0);
+    private final Pose toShoot3Control2 = poseFactory.of(35.2084, 48.8159, 0);
+    private final Pose toPark = poseFactory.of(9.7971, 95.8236, 122.7057);
+    private final Pose toParkControl1 = poseFactory.of(36.6263, 54.042, 0);
 
     public Path toIntake1() {
         return Paths.curve(start, toIntake1Control1, toIntake1).linear(start, toIntake1);
@@ -60,8 +65,13 @@ public class Red3TipPaths {
     }
 
     public Path toShoot3() {
-        return Paths.line(toShoot3Start, toShoot3).linear(toShoot3Start, toShoot3);
+        return Paths.curve(toIntake4, toShoot3Control1, toShoot3Control2, toShoot3).reverseTangent();
     }
+
+    public Path toPark() {
+        return Paths.curve(toShoot3, toParkControl1, toPark).tangent();
+    }
+
     public Pose getStartPose() {
         return start;
     }

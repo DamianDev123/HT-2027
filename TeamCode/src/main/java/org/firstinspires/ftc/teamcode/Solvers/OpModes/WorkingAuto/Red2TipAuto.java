@@ -51,9 +51,9 @@ public class Red2TipAuto extends CommandOpMode {
                 // First pickup
                 storage.Intake(),
                 new WaitCommand(500),
-                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(3000),
+                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(4000),
                 new FollowPathCommand(follower, paths.toIntakeRetry()),
-                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(500),
+                new FollowPathCommand(follower, paths.toIntake1()).withTimeout(1000),
                 new WaitCommand(500),
                 storage.Stop(),
 
@@ -72,7 +72,7 @@ public class Red2TipAuto extends CommandOpMode {
                 storage.Intake(),
                 new WaitCommand(500),
                 new FollowPathCommand(follower, paths.toIntake2()).withTimeout(2000),
-                new WaitCommand(50),
+                new WaitCommand(1000),
                 storage.Stop(),
                 storage.shootCommand(),
                 storage.FlapUp(),
@@ -87,7 +87,7 @@ public class Red2TipAuto extends CommandOpMode {
 
                 new WaitCommand(50),
                 // Second shooting position
-                new FollowPathCommand(follower, paths.toShoot2()),
+                new FollowPathCommand(follower, paths.toShoot2()).withTimeout(3000),
                 new WaitCommand(500),
 
                 // Shoot second pickup
@@ -96,8 +96,8 @@ public class Red2TipAuto extends CommandOpMode {
                 // Fourth pickup
                 storage.Intake(),
                 new WaitCommand(500),
-                new FollowPathCommand(follower, paths.toPark()),
-                new InstantCommand(this::requestOpModeStop)
+                new FollowPathCommand(follower, paths.toPark())
+               // new InstantCommand(this::requestOpModeStop)
 
         ));
     }

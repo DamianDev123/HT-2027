@@ -34,7 +34,7 @@ public class HelpersFunction {
         return closestPoint;
     }
     public static class ShotParameters {
-        public double hoodAngle; // radians
+        public double hoodAngle; // degrees of hood travel
         public double turretAngle; // radians (robot frame)
         public double flywheelTicks; // motor ticks/s
 

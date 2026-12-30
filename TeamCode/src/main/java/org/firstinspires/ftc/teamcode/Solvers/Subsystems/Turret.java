@@ -7,6 +7,7 @@ import com.seattlesolvers.solverslib.command.InstantCommand;
 
 import org.firstinspires.ftc.teamcode.helpers.HelpersFunction;
 import org.firstinspires.ftc.teamcode.helpers.SubsystemBase;
+import org.firstinspires.ftc.teamcode.helpers.TurretSwing;
 import org.firstinspires.ftc.teamcode.Globals.Robot;
 
 public class Turret extends SubsystemBase {
@@ -14,6 +15,23 @@ public class Turret extends SubsystemBase {
     private final Robot robot = Robot.getInstance();
 
     public static volatile double TargetAngle = 0;
+
+    private final TurretSwing swing = new TurretSwing();
+    private volatile boolean ready = true;
+
+    public double SERVO_MIN = Math.min(
+            getServoPosFromAngle(Math.toRadians(MIN_ANGLE)),
+            getServoPosFromAngle(Math.toRadians(MAX_ANGLE)));
+    public double SERVO_MAX = Math.max(
+            getServoPosFromAngle(Math.toRadians(MIN_ANGLE)),
+            getServoPosFromAngle(Math.toRadians(MAX_ANGLE)));
+
+    public double getServoPosFromAngle(double angleRad) {
+        return (angleRad - angleValues[0]) *
+                (servoPositions[1] - servoPositions[0]) / (angleValues[1] - angleValues[0])
+                + servoPositions[0];
+    }
+
 
     public double getHiveAngle() {
         Pose pose = robot.getRawPose();
@@ -33,6 +51,7 @@ public class Turret extends SubsystemBase {
         return HelpersFunction.wrapAngleDegrees(angle);
     }
 
+
     public void setTargetAngle(double degrees) {
         TargetAngle = clamp(degrees, MIN_ANGLE, MAX_ANGLE);
     }
@@ -41,7 +60,7 @@ public class Turret extends SubsystemBase {
         double clampedDegrees = clamp(degrees, MIN_ANGLE, MAX_ANGLE);
         double radians = Math.toRadians(clampedDegrees);
         double position = clamp(
-                SERVO_CENTER + SERVO_PPR * radians,
+                getServoPosFromAngle(radians),
                 SERVO_MIN,
                 SERVO_MAX
         );
@@ -55,19 +74,29 @@ public class Turret extends SubsystemBase {
     }
 
     private void aim() {
-        setTargetAngle(getHiveAngle());
+        setTargetAngle(Robot.shootingWhileMovingEnabled
+                ? ShootingWhileMoving.getTurretAngle()
+                : getHiveAngle());
     }
 
     @Override
     public void periodic() {
         aim();
+        ready = swing.update(
+                TargetAngle, System.nanoTime() / 1e9, turretSpeed, turretTolerance, wrapLead);
         robot.telemetry.addData("RobotPose", robot.getPose());
         robot.telemetry.addData("turretAngle", TargetAngle);
+        robot.telemetry.addData("Turret Ready", isReady());
     }
 
     @Override
     public void onNewExHubBulkData() {
        setServoAngle(TargetAngle);
+    }
+
+    /** False while the turret is swinging around, or is about to. */
+    public boolean isReady() {
+        return ready || !waitForTurret;
     }
 
     public InstantCommand InitTurret() {
